@@ -1,0 +1,23 @@
+# Never commit ROMs or weights
+*.sfc
+*.smc
+*.zip
+*.pt
+*.safetensors
+
+/data/*
+/runs/*
+/checkpoints/
+*.bk2
+
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+
+# Community plugins downloaded by FiftyOne; ours are committed
+/plugins/*
+!/plugins/rvla-hud/
+!/plugins/rvla-ops/
+game_mapping.json

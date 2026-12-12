@@ -1,0 +1,43 @@
+# Everything game-specific lives here. A new game should mostly be a copy of this file.
+game:
+  id: SuperCastlevaniaIV-Snes-v0
+  title: Super Castlevania IV
+  rom_sha1: 684c1dfaff8e5999422c24d48054d96bb12da2f4
+  task: "Play Super Castlevania IV"   # LeRobot "task" string
+  fps: 60
+  frame_size: [224, 256]              # height, width
+  default_state: Start
+
+# Emulator button order (must match the core; env.py asserts this at startup).
+buttons: [B, Y, SELECT, START, UP, DOWN, LEFT, RIGHT, A, X, L, R]
+
+# Pad button (NitroGen/Xbox positional name) -> emulator button.
+button_map:
+  SOUTH: B
+  EAST: A
+  WEST: Y
+  NORTH: X
+  LEFT_SHOULDER: L
+  RIGHT_SHOULDER: R
+  START: START
+  BACK: SELECT
+  DPAD_UP: UP
+  DPAD_DOWN: DOWN
+  DPAD_LEFT: LEFT
+  DPAD_RIGHT: RIGHT
+
+stick:
+  threshold: 0.5    # left stick past this counts as a D-pad press
+  up_sign: -1       # j_left[1] is negative when pushed UP (game_env.py negates Y for XInput). Confirm in M5.
+
+# Buttons the policy may not press unless --allow-menu is given.
+menu_buttons: [START, BACK]
+
+# In-game meaning of each emulator button. Filled in at M2 by experiment.
+controls: {}
+
+# RAM variables recorded per frame. M3 adds stage, block, x, y and camera_x.
+ram_vars: [health, lives, magic, score]
+
+# Labelled save states for evaluation. Filled in at M3.
+eval_states: []

@@ -1,0 +1,4 @@
+[submodule "third_party/NitroGen"]
+	path = third_party/NitroGen
+	url = https://github.com/MineDojo/NitroGen
+	ignore = untracked

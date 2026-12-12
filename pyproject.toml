@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=71"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rvla"
+version = "0.1.0"
+description = "Record, curate, fine-tune and evaluate NitroGen on retro games"
+requires-python = ">=3.12"
+# Dependencies are pinned in requirements.lock, not here.
+
+[tool.setuptools.packages.find]
+include = ["rvla*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+  "rom: needs the imported game ROM",
+  "gpu: needs a CUDA GPU",
+  "weights: needs ng.pt",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["third_party"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

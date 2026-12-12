@@ -1,0 +1,12 @@
+# Create with `make env`, not directly: that target also installs NitroGen with
+# --no-deps, installs this package, and isolates FiftyOne's database.
+name: retro-vla
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.12
+  - pip
+  - ffmpeg=7
+  - pip:
+      - -r requirements.lock
