@@ -1,4 +1,5 @@
 # Never commit ROMs or weights
+/roms/
 *.sfc
 *.smc
 *.zip

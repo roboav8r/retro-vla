@@ -39,6 +39,16 @@ The config was read with HTTP range requests and a restricted unpickler, without
 - `env.reset()` loads the state and then advances one frame.
 - One emulator per process.
 
+- Castlevania IV runs at about 2,200 fps headless. Frames are 224x256. Resets and mid-episode snapshot restores replay bit-exactly (`tests/test_env.py`).
+- `em.get_state()` takes 0.02 ms and returns 430 KB, so the rolling state buffer costs almost nothing.
+- `health` (16 = full), `lives` and `magic` (hearts) track the game. `lives` is the on-screen P count plus 1. `score` has not been seen to change yet; check in M3.
+- Random agents must not press START: it pauses the game and every variable freezes.
+
+## Castlevania IV controls
+
+- B jumps and Y whips (each button pressed alone from the start state).
+- A, X, L, R show nothing without a sub-weapon. To confirm in play.
+
 ## LeRobot 0.7.1
 
 - v3 datasets pack many episodes into one mp4.
@@ -52,7 +62,7 @@ The config was read with HTTP range requests and a restricted unpickler, without
 
 ## Still open
 
-- Castlevania IV control layout (M2)
+- Castlevania IV sub-weapon button (M2)
 - Gamepad layout under SDL, GUIDE button, Bluetooth report timing (M2)
 - Latency and VRAM for inference (M5) and for each freezing option (M7)
 - Whether NitroGen steers 2D games with the stick or the D-pad (M5)
