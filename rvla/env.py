@@ -75,6 +75,26 @@ class GameEnv:
         """Samples from the last frame, int16 with shape (n, 2). ``n`` varies."""
         return self._env.em.get_audio()
 
+    def load_state(self, name: str) -> tuple[np.ndarray, dict[str, int]]:
+        """Make a named state the start state and reset to it."""
+        self._env.load_state(name, retro.data.Integrations.ALL)
+        return self.reset()
+
+    def set_ram_var(self, name: str, value: int) -> None:
+        """Write a RAM variable defined in data.json."""
+        self._env.data.set_value(name, value)
+
+    def read_memory(self) -> np.ndarray:
+        """Copy of the console's main work RAM, for address searches."""
+        blocks = self._env.data.memory.blocks
+        return np.frombuffer(blocks[self.memory_base], dtype=np.uint8).copy()
+
+    @property
+    def memory_base(self) -> int:
+        """Address of the start of work RAM: the largest block the core exposes."""
+        blocks = self._env.data.memory.blocks
+        return max(blocks, key=lambda base: len(blocks[base]))
+
     def get_state(self) -> bytes:
         """Snapshot the emulator."""
         return self._env.em.get_state()

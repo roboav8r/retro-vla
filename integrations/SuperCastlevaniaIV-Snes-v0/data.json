@@ -1,0 +1,14 @@
+{
+  "info": {
+    "boss_health": {"address": 8262646, "type": "<u2"},
+    "camera_x": {"address": 8262272, "type": "<u2"},
+    "health": {"address": 8262644, "type": "<u2"},
+    "lives": {"address": 8257660, "type": "<d2"},
+    "magic": {"address": 8262642, "type": "<d2"},
+    "score": {"address": 8265536, "type": "<d4"},
+    "section": {"address": 8257670, "type": "|u1"},
+    "time": {"address": 8262640, "type": "<d2"},
+    "x": {"address": 8258890, "type": "<u2"},
+    "y": {"address": 8258894, "type": "<u2"}
+  }
+}

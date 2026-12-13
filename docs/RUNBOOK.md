@@ -39,4 +39,13 @@ Saved states go to `integrations/<game>/`. On exit the script prints frame timin
 
 To measure the full press-to-screen delay, film the pad and screen together in slow motion (240 fps) and count the frames between the button going down and the character reacting.
 
+## Save states and RAM
+
+```bash
+python scripts/make_eval_states.py   # rebuild missing eval states from the config
+python scripts/ram_search.py         # find a new RAM variable while playing
+```
+
+In the RAM search, play normally and press a key to say how the value changed since your last press: 1 up, 2 down, 3 changed, 4 same, 0 start over. Moving right then pressing 1, standing still then 4, and moving left then 2 usually finds a position in a few rounds. Add the address it prints to `integrations/<game>/data.json` and the name to `ram_vars` in the config.
+
 Steps for later milestones are added as they are built.

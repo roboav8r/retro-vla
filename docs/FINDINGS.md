@@ -41,8 +41,25 @@ The config was read with HTTP range requests and a restricted unpickler, without
 
 - Castlevania IV runs at about 2,200 fps headless. Frames are 224x256. Resets and mid-episode snapshot restores replay bit-exactly (`tests/test_env.py`).
 - `em.get_state()` takes 0.02 ms and returns 430 KB, so the rolling state buffer costs almost nothing.
-- `health` (16 = full), `lives` and `magic` (hearts) track the game. `lives` is the on-screen P count plus 1. `score` has not been seen to change yet; check in M3.
+- `health` (16 = full), `lives` and `magic` (hearts) track the game. `lives` is the on-screen P count plus 1. `score` is the on-screen score divided by 10.
 - Random agents must not press START: it pauses the game and every variable freezes.
+
+## Castlevania IV RAM (M3)
+
+Offsets from `0x7E0000`. Found from 28 saves across Stage 1 plus scripted movement.
+
+| Variable | Offset | Evidence |
+|---|---|---|
+| `section` | `0x0086` | Counts 0 to 7 through Stage 1, then 8 on the Stage 2 map. Finer than the on-screen block: 0-1 = 1-1, 2-4 = 1-2, 5-7 = 1-3 |
+| `x` | `0x054A` | Rises walking right, falls walking left. Restarts in each section, except 6 to 7, which share coordinates |
+| `y` | `0x054E` | 165 to 122 and back in a jump. Smaller is higher |
+| `camera_x` | `0x1280` | Matches measured screen scrolling. Sits 128 px behind `x` away from the edges |
+| `boss_health` | `0x13F6` | 16 = full. Dropped when a scripted whip hit landed; 0 after the boss died |
+| `time` | `0x13F0` | The on-screen timer, stored as BCD |
+
+- No byte equals the on-screen block number, so the config maps `section` to it. Later stages need entries added.
+- `section` then `x` is a good progress measure in Stage 1, which runs left to right. Later stages also scroll vertically or leftwards, so check this again there.
+- Vertical camera position has not been looked for: nothing in Stage 1 was used to test it.
 
 ## Castlevania IV controls
 

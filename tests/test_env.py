@@ -91,3 +91,38 @@ def test_snapshot_buffer_is_bounded(env):
     for _ in range(300):
         session.step()
     assert len(session.snapshots) == 5
+
+
+def hold(env, frames, *buttons):
+    mapper = ActionMapper(env.config)
+    action = mapper.to_emulator(make_action(buttons))
+    return [env.step(action)[3] for _ in range(frames)]
+
+
+def test_progress_variables_track_movement(env):
+    env.reset()
+    hold(env, 30)
+    right = hold(env, 420, "DPAD_RIGHT")
+    xs = [r["x"] for r in right]
+    assert all(0 <= b - a <= 3 for a, b in zip(xs, xs[1:], strict=False))
+    assert xs[-1] - xs[0] > 400
+    assert {r["section"] for r in right} == {0}
+    assert all(r["camera_x"] == r["x"] - 128 for r in right[150:])
+    assert right[-1]["time"] < right[0]["time"]
+
+    left = hold(env, 60, "DPAD_LEFT")
+    assert left[-1]["x"] < left[0]["x"] - 40
+    ground = hold(env, 30)[-1]["y"]
+    jump = [r["y"] for r in hold(env, 60, "SOUTH")]
+    assert min(jump) < ground - 30 and jump[-1] == ground
+
+
+def test_eval_states_match_their_labels(env):
+    config = env.config
+    assert len(config.eval_states) == 10
+    for item in config.eval_states:
+        _, ram = env.load_state(item.state)
+        assert ram["section"] == item.section, item.state
+        assert config.block_label(ram) in item.state
+        assert ram["health"] == config.eval_normalize["health"]
+        assert ram["boss_health"] == 16

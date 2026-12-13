@@ -41,8 +41,14 @@ class StickConfig(_Strict):
 class EvalState(_Strict):
     state: str
     label: str
-    stage: str
-    block: str
+    section: int
+    source: str
+
+
+class ProgressConfig(_Strict):
+    section_var: str
+    position_var: str
+    blocks: dict[int, str]
 
 
 class GameConfig(_Strict):
@@ -53,7 +59,13 @@ class GameConfig(_Strict):
     menu_buttons: list[str]
     controls: dict[str, str]
     ram_vars: list[str]
+    progress: ProgressConfig
+    eval_normalize: dict[str, int]
     eval_states: list[EvalState]
+
+    def block_label(self, ram: dict[str, int]) -> str:
+        """On-screen stage-block for the current RAM values, or "?" if not mapped yet."""
+        return self.progress.blocks.get(ram[self.progress.section_var], "?")
 
     @property
     def hash(self) -> str:
