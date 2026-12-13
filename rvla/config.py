@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
@@ -12,6 +13,9 @@ from pydantic import BaseModel, ConfigDict, Field
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG = REPO_ROOT / "configs" / "castlevania4.yaml"
 DEFAULT_PLAY_CONFIG = REPO_ROOT / "configs" / "play.yaml"
+DEFAULT_POLICY_CONFIG = REPO_ROOT / "configs" / "policy.yaml"
+
+FrameFit = Literal["stretch", "pillarbox"]
 
 
 class _Strict(BaseModel):
@@ -136,3 +140,26 @@ def load_play_config(path: str | Path = DEFAULT_PLAY_CONFIG) -> PlayConfig:
     """Load and validate the input, window and correction settings."""
     with open(path) as f:
         return PlayConfig.model_validate(yaml.safe_load(f))
+
+
+class BaseCheckpoint(_Strict):
+    repo: str
+    file: str
+    revision: str
+
+
+class PolicyConfig(_Strict):
+    base_checkpoint: BaseCheckpoint
+    frame_fit: FrameFit
+    exec_offset: int = Field(ge=0)
+    replan_every: int = Field(ge=1)
+    on_empty: Literal["noop", "hold"]
+    seed: int = Field(ge=0)
+    min_free_vram_gb: float = Field(ge=0)
+    port: int = Field(gt=0, lt=65536)
+
+
+def load_policy_config(path: str | Path = DEFAULT_POLICY_CONFIG) -> PolicyConfig:
+    """Load and validate the model and action timing settings."""
+    with open(path) as f:
+        return PolicyConfig.model_validate(yaml.safe_load(f))

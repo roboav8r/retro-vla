@@ -28,7 +28,7 @@ button_map:
 
 stick:
   threshold: 0.5    # left stick past this counts as a D-pad press
-  up_sign: -1       # j_left[1] is negative when pushed UP (game_env.py negates Y for XInput). Confirm in M5.
+  up_sign: -1       # j_left[1] is negative when pushed UP (game_env.py negates Y for XInput)
 
 # Buttons the policy may not press unless --allow-menu is given.
 menu_buttons: [START, BACK]
@@ -55,6 +55,8 @@ progress:
     5: "1-3"
     6: "1-3"
     7: "1-3"
+    8: "2-1"
+    9: "2-2"
 
 # Values written into eval states so every run starts on equal terms.
 eval_normalize: {health: 16}

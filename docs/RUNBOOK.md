@@ -58,4 +58,21 @@ python scripts/ram_search.py         # find a new RAM variable while playing
 
 In the RAM search, play normally and press a key to say how the value changed since your last press: 1 up, 2 down, 3 changed, 4 same, 0 start over. Moving right then pressing 1, standing still then 4, and moving left then 2 usually finds a position in a few rounds. Add the address it prints to `integrations/<game>/data.json` and the name to `ram_vars` in the config.
 
+## Let the model play
+
+Needs the base weights (2.0 GB, non-commercial research use only):
+
+```bash
+hf download nvidia/NitroGen ng.pt --revision 584c8dded734d032f07a4bcc0ccb330e703298c4
+```
+
+```bash
+python scripts/run_policy.py --state eval-1-1-start                    # emulator waits for the model
+python scripts/run_policy.py --mode realtime --state eval-1-1-start    # 60 fps, model plans alongside
+python scripts/run_policy.py --headless --episodes 3                   # no window, full speed
+python scripts/run_policy.py --ckpt runs/<run>/best.pt                 # a fine-tuned checkpoint
+```
+
+Every run is recorded to `data/policy-<time>/`, with scores and timing in `run.json`. Esc stops early. Timing settings are in `configs/policy.yaml`. Only one program here may use the GPU at a time; a second one stops with an error.
+
 Steps for later milestones are added as they are built.

@@ -46,6 +46,7 @@ class EpisodeContext:
 
     checkpoint: str | None = None
     dagger_round: int | None = None
+    policy: dict[str, Any] | None = None  # how the model was run: mode, timing, seed
 
 
 def frame_hash(frame: np.ndarray) -> int:

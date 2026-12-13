@@ -1,0 +1,14 @@
+# How the model is loaded and its actions executed. Shared by every game.
+base_checkpoint:
+  repo: nvidia/NitroGen
+  file: ng.pt
+  revision: 584c8dded734d032f07a4bcc0ccb330e703298c4
+
+frame_fit: stretch        # stretch to a square, or pillarbox to 16:9 first
+exec_offset: 2            # frames from the observed frame to the first planned action (docs/FINDINGS.md)
+replan_every: 12          # frames between observations sent to the model
+on_empty: noop            # no planned action for this frame: noop, or hold the last one
+seed: 0
+
+min_free_vram_gb: 3.5     # refuse to load the model with less
+port: 5555                # localhost only

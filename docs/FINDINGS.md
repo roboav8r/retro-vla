@@ -19,8 +19,8 @@ What was checked, how, and what it means for this repo. Add to this file wheneve
 The config was read with HTTP range requests and a restricted unpickler, without downloading the weights.
 
 - **Action layout is `[buttons(21), j_left(2), j_right(2)]`.** `NitrogenTokenizer.pack_actions` and `unpack_actions` (with `old_layout=false`) both use it. `NitroGen.pack_actions` puts sticks first, but nothing calls it. The `old_layout` docstring also has it backwards. Pinned in `tests/test_actions.py`.
-- **Stick Y: positive is down.** `game_env.py` negates Y before sending it to XInput, where positive is up. *To confirm in M5.*
-- **`action_shift` = 3 against immediate execution.** Training targets start 3 steps after the frame, but `play.py` runs the chunk at once, so actions land early. *M5 compares aligned and immediate execution, and offset 2 against 3.* (`cfg.py` asserts shift >= 1, which suggests their `action[i]` is the one that produced `frame[i]`. Ours is the one taken after it, so their 3 may be our 2.)
+- **Stick Y: positive is down.** `game_env.py` negates Y before sending it to XInput, where positive is up. Zero-shot play is consistent with this but does not prove it: see M5 below.
+- **`action_shift` = 3 against immediate execution.** Training targets start 3 steps after the frame, but `play.py` runs the chunk at once, so actions land early. M5 could not tell the options apart (below). (`cfg.py` asserts shift >= 1, which suggests their `action[i]` is the one that produced `frame[i]`. Ours is the one taken after it, so their 3 may be our 2.)
 - **Game conditioning does not work in training.** `encode()` emits `game_ids`, but `forward()` reads `game_id`. No effect while unconditional.
 - **Gradient checkpointing is only a flag** on the DiT and VL mixer. Their `forward` never uses it.
 - **`set_trainable_parameters` always freezes vision layer 11.** That is the last layer of a 12-layer SigLIP, but the middle of this 24-layer one. Matters only if we unfreeze vision.
@@ -105,7 +105,35 @@ Offsets from `0x7E0000`. Found from 28 saves across Stage 1 plus scripted moveme
 - NitroGen's action tokens cross-attend to the 256 image tokens (a 16x16 patch grid) in DiT blocks 0, 2, 4 and 6, so there is a natural heatmap per planned action. Capture it with hooks in our package and store it as a frame-level `fo.Heatmap` in M6.
 - Attention shows where the model looked, not what caused the action, and the tokens have already been mixed by the vision tower and the VL layers. Pair it with an occlusion test before drawing conclusions.
 
+## NitroGen zero-shot (M5)
+
+- **Our loader and sampler match upstream.** On one test frame with the same noise, buttons are equal and sticks agree to 1e-6 (`tests/test_policy.py`). The vision tower is built from its config, so the 3.5 GB SigLIP2 weights are not needed.
+- **Latency is 57 ms per chunk (p95 64 ms); upstream code takes 82 ms.** Upstream reruns the vision-language layers at every flow step although their input never changes. Ours runs them once.
+- **VRAM: 2.0 GB** reserved by PyTorch at peak, not counting the CUDA context.
+- **Real time holds 60 fps.** Two 60 s runs: no late frames, latency 83 ms p50 and 116 ms max (the reply is checked once per frame, so this rounds up), only the first 4 to 6 frames had no planned action, actions were 10 frames old at p50 and 18 at most. Run without a visible window, because a person was recording at the time.
+- **Execution settings made no measurable difference.** 10 eval states x 3 seeds, 1,200 frames each, step-locked. Distance is new ground covered, in pixels:
+
+  | Setting | Distance | Against offset 2 | Damage |
+  |---|---|---|---|
+  | offset 2, replan every 12 (default) | 293 | | 6.1 |
+  | offset 3, replan 12 | 286 | -6 ± 30 | 5.0 |
+  | offset 0, replan 12 | 313 | +20 ± 33 | 4.3 |
+  | offset 0, replan 18 (as `play.py`) | 260 | -33 ± 28 | 6.0 |
+  | offset 2, replan 6 | 269 | -24 ± 25 | 5.0 |
+  | offset 2, replan 12, pillarboxed to 16:9 | 244 | -49 ± 31 | 4.4 |
+  | hold right (10 runs, no model) | 352 | | 14.1 |
+
+  ± is one standard error of the paired difference. Offset 2 stays the default because it follows the training layout, not because it won. Offset 2 against 3 is still open.
+- **The base model is weak here.** Holding right covers about as much ground, though the model takes less than half the damage and gets past spots where holding right gets stuck (river, fence, gates, ledges). It never got near finishing the stage.
+- **It steers mostly with the stick.** Stick right 25% of frames and left 8%, against D-pad right 3% and left 1%. It whips (WEST) 19% and jumps (SOUTH) 9% of the time. Human recordings so far are almost entirely D-pad, so fine-tuning also has to move the model from one to the other. *Decide in M7 whether to convert directions in the training data.*
+- **Stick Y:** past the threshold it is positive 8.7% and negative 3.1% of the time; D-pad down and up are 0.7% and 0.3%. The matching ratio fits positive = down.
+
+## Stage 2
+
+- `section` 8 is 2-1 and 9 is 2-2. 10 follows the boss and has not been matched to a block yet.
+- **`x` is not a progress measure in 2-1:** saves made in order read 1288, 1914, 1778, 1627, 2542, because the route doubles back. Fix before using Stage 2 states for evaluation.
+
 ## Still open
 
-- Latency and VRAM for inference (M5) and for each freezing option (M7)
-- Whether NitroGen steers 2D games with the stick or the D-pad (M5)
+- VRAM and speed of each freezing option (M7)
+- Execution offset 2 against 3
