@@ -4,11 +4,14 @@ Teach [NitroGen](https://github.com/MineDojo/NitroGen) to play retro games: reco
 
 **License note:** NitroGen's license allows non-commercial research only. That covers its weights and any checkpoint fine-tuned from them.
 
-**ROMs are not included.** You need your own copy of the game.
+**ROMs and save states are not included.** You need your own copy of the game, and you make your own saves while playing. The evaluation states in `configs/castlevania4.yaml` are built from saves that are not published, so record your own and update the `source` names there.
 
 ## Status
 
-Under construction. The environment, config and action mapping are in place.
+Work in progress.
+
+- **Working:** human play with a gamepad, recording with exact replay, zero-shot NitroGen play, and FiftyOne curation with training splits.
+- **Not built yet:** fine-tuning, the evaluation script, DAgger corrections, and our own FiftyOne plugins.
 
 ## Setup
 

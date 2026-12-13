@@ -4,7 +4,7 @@ import stable_retro as retro
 
 from rvla.actions import ActionMapper, make_action
 from rvla.config import load_config, load_play_config
-from rvla.env import GameEnv
+from rvla.env import INTEGRATIONS_DIR, GameEnv
 from rvla.events import EventType
 from rvla.session import Decision, Session, Source
 
@@ -167,6 +167,9 @@ def test_progress_variables_track_movement(env):
 def test_eval_states_match_their_labels(env):
     config = env.config
     assert len(config.eval_states) == 10
+    folder = INTEGRATIONS_DIR / config.game.id
+    if not all((folder / f"{item.state}.state").exists() for item in config.eval_states):
+        pytest.skip("eval states missing; run scripts/make_eval_states.py")
     for item in config.eval_states:
         _, ram = env.load_state(item.state)
         assert ram["section"] == item.section, item.state

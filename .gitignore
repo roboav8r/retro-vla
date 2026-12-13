@@ -6,6 +6,9 @@
 *.pt
 *.safetensors
 
+# Emulator snapshots hold memory of a copyrighted game
+*.state
+
 /data/*
 /runs/*
 /checkpoints/

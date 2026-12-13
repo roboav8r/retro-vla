@@ -35,7 +35,7 @@ Hotkeys: Esc quit, P pause, F5 save state, F8 mark episode bad, F9 reset. Keyboa
 
 Sound plays on the default output device. Use `--mute` to turn it off. If it crackles, raise `audio.latency_ms` in `configs/play.yaml`.
 
-Saved states go to `integrations/<game>/`. On exit the script prints frame timing.
+Saved states go to `integrations/<game>/` and stay out of git, so back them up yourself. On exit the script prints frame timing.
 
 To measure the full press-to-screen delay, film the pad and screen together in slow motion (240 fps) and count the frames between the button going down and the character reacting.
 
@@ -50,6 +50,8 @@ python scripts/verify_dataset.py data/human-<time>    # reload, replay, compare 
 Each session is its own dataset, about 1.3 GB per hour. A new episode starts after a game over or F9. F8 marks an episode bad (it is still saved). Quit with Esc so the dataset is finished properly.
 
 ## Save states and RAM
+
+Save states are not in the repo. In a fresh clone, make your own with F5 at each spot listed under `eval_states` in the config, set the `source` names to match, then run:
 
 ```bash
 python scripts/make_eval_states.py   # rebuild missing eval states from the config
