@@ -7,6 +7,7 @@ from rvla.actions import (
     ACTION_DIM,
     BUTTON_INDEX,
     NITROGEN_BUTTONS,
+    NUM_BUTTONS,
     ActionMapper,
     join_action,
     make_action,
@@ -145,3 +146,18 @@ def test_sanitize_binarizes_clips_and_rejects_nan(mapper):
     action[0] = np.nan
     with pytest.raises(ValueError, match="NaN"):
         mapper.sanitize(action, allow_menu=False)
+
+
+@pytest.mark.parametrize("directions", ["stick", "dpad"])
+def test_training_targets_mean_the_same_to_the_emulator(mapper, directions):
+    rng = np.random.default_rng(0)
+    actions = rng.integers(0, 2, (200, ACTION_DIM)).astype(np.float32)
+    actions[:, NUM_BUTTONS:] = rng.uniform(-1, 1, (200, 4))
+    targets = mapper.training_targets(actions, directions)
+    for action, target in zip(actions, targets, strict=True):
+        executed = mapper.to_emulator(mapper.sanitize(action, allow_menu=False))
+        np.testing.assert_array_equal(mapper.to_emulator(target), executed)
+    dpad = targets[:, [BUTTON_INDEX[f"DPAD_{d}"] for d in ("UP", "DOWN", "LEFT", "RIGHT")]]
+    stick = split_action(targets)[1]
+    assert (stick if directions == "dpad" else dpad).max() == 0
+    assert set(np.unique(stick if directions == "stick" else dpad)) <= {-1, 0, 1}

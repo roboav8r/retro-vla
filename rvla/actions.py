@@ -14,6 +14,7 @@ Human and model actions go through the same ``ActionMapper``.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from typing import Literal
 
 import numpy as np
 
@@ -59,6 +60,7 @@ J_RIGHT = slice(NUM_BUTTONS + 2, NUM_BUTTONS + 4)
 BUTTON_PRESS_THRESHOLD = 0.5  # same as NitroGen's play.py and tokenizer
 
 _OPPOSITES = (("UP", "DOWN"), ("LEFT", "RIGHT"))
+_DIRECTIONS = ("UP", "DOWN", "LEFT", "RIGHT")
 
 
 def make_action(
@@ -152,3 +154,27 @@ class ActionMapper:
         for pad, emu in self._pairs:
             action[pad] = float(emulator_action[emu] > 0)
         return action
+
+    def training_targets(
+        self, actions: np.ndarray, directions: Literal["stick", "dpad"]
+    ) -> np.ndarray:
+        """Recorded actions, shape ``(n, 25)``, in the one form the model should learn.
+
+        People mix D-pad and stick, and the base model steers with the stick. Directions are
+        written to one of them at full tilt, always meaning what the emulator received. Menu
+        buttons and the unused right stick are cleared.
+        """
+        out = np.zeros_like(actions, dtype=np.float32)
+        for i, action in enumerate(actions):
+            clean = self.sanitize(action, allow_menu=False)
+            emulator = self.to_emulator(clean)
+            pressed = {d: float(emulator[self._emu_index[d]]) for d in _DIRECTIONS}
+            out[i, :NUM_BUTTONS] = clean[:NUM_BUTTONS]
+            for name, value in pressed.items():
+                out[i, BUTTON_INDEX[f"DPAD_{name}"]] = value if directions == "dpad" else 0.0
+            if directions == "stick":
+                out[i, J_LEFT] = (
+                    pressed["RIGHT"] - pressed["LEFT"],
+                    (pressed["UP"] - pressed["DOWN"]) * self._up_sign,
+                )
+        return out

@@ -65,11 +65,16 @@ def usable_episodes(samples: Any, config: GameConfig, split: SplitConfig) -> lis
 def split_episodes(
     episodes: list[SplitEpisode], split: SplitConfig
 ) -> tuple[list[SplitEpisode], list[SplitEpisode], str]:
-    """Hold out whole start states, or whole episodes if there are too few states.
+    """Use recordings made for validation, or else hold some out.
+
+    Holds out whole start states, or whole episodes if there are too few states.
 
     Returns train, validation and how the split was made. Episodes joined by rewinds share
     footage, so they always stay together.
     """
+    chosen = [e for e in episodes if e.recording.startswith(split.val_prefix)]
+    if chosen and len(chosen) < len(episodes):
+        return [e for e in episodes if e not in chosen], chosen, "recording name"
     for rule, key in (
         ("start state", lambda e: e.start_state),
         ("episode", lambda e: (e.recording, e.lineage)),

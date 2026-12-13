@@ -11,5 +11,6 @@ split:
   exclude_labels: [death, idle]   # segments cut from training
   exclude_tags: [bad, exclude]    # episodes or segments with these tags are cut too
   min_frames: 60                  # drop leftovers shorter than this
-  val_fraction: 0.15
+  val_prefix: val-                # recordings named like this are the validation set, if there are any
+  val_fraction: 0.15              # otherwise, hold out this much
   seed: 0

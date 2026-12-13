@@ -15,6 +15,7 @@ DEFAULT_CONFIG = REPO_ROOT / "configs" / "castlevania4.yaml"
 DEFAULT_PLAY_CONFIG = REPO_ROOT / "configs" / "play.yaml"
 DEFAULT_POLICY_CONFIG = REPO_ROOT / "configs" / "policy.yaml"
 DEFAULT_CURATION_CONFIG = REPO_ROOT / "configs" / "curation.yaml"
+DEFAULT_TRAIN_CONFIG = REPO_ROOT / "configs" / "train.yaml"
 
 FrameFit = Literal["stretch", "pillarbox"]
 
@@ -171,6 +172,7 @@ class SplitConfig(_Strict):
     exclude_labels: list[str]
     exclude_tags: list[str]
     min_frames: int = Field(ge=1)
+    val_prefix: str = Field(min_length=1)
     val_fraction: float = Field(ge=0, lt=1)
     seed: int
 
@@ -188,3 +190,45 @@ def load_curation_config(path: str | Path = DEFAULT_CURATION_CONFIG) -> Curation
     """Load and validate the FiftyOne and split settings."""
     with open(path) as f:
         return CurationConfig.model_validate(yaml.safe_load(f))
+
+
+class TrainDataConfig(_Strict):
+    directions: Literal["stick", "dpad"]
+    min_active: float = Field(ge=0, le=1)
+    correction_weight: float = Field(gt=0)
+    shift_px: int = Field(ge=0)
+    workers: int = Field(ge=0)
+
+
+class OptimConfig(_Strict):
+    steps: int = Field(ge=1)
+    micro_batch: int = Field(ge=1)
+    accumulate: int = Field(ge=1)
+    lr: float = Field(gt=0)
+    warmup_steps: int = Field(ge=0)
+    weight_decay: float = Field(ge=0)
+    grad_clip: float = Field(gt=0)
+    vision_layers: int = Field(ge=0)
+    vision_lr: float = Field(gt=0)
+    grad_checkpointing: bool
+
+
+class ValidationConfig(_Strict):
+    every: int = Field(ge=1)
+    chunks: int = Field(ge=1)
+    play_chunks: int = Field(ge=1)
+
+
+class TrainConfig(_Strict):
+    data: TrainDataConfig
+    optim: OptimConfig
+    validation: ValidationConfig
+    seed: int = Field(ge=0)
+    min_free_vram_gb: float = Field(ge=0)
+    min_free_disk_gb: float = Field(ge=0)
+
+
+def load_train_config(path: str | Path = DEFAULT_TRAIN_CONFIG) -> TrainConfig:
+    """Load and validate the fine-tuning settings."""
+    with open(path) as f:
+        return TrainConfig.model_validate(yaml.safe_load(f))

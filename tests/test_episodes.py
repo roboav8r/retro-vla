@@ -96,6 +96,15 @@ def test_split_falls_back_to_episodes_and_keeps_rewinds_together():
     assert not {e.lineage for e in train} & {e.lineage for e in val}
 
 
+def test_validation_recordings_win_over_holding_out():
+    settings = load_curation_config().split
+    episodes = [part("human-1", i, f"state{i}", 1000) for i in range(10)]
+    episodes += [part("val-1", 0, "Start", 500)]
+    train, val, rule = split_episodes(episodes, settings)
+    assert rule == "recording name"
+    assert [e.recording for e in val] == ["val-1"] and len(train) == 10
+
+
 def test_single_episode_is_all_training():
     train, val, _ = split_episodes([part("r", 0, "Start", 5000)], load_curation_config().split)
     assert len(train) == 1 and not val
