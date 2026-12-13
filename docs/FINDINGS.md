@@ -133,8 +133,31 @@ Offsets from `0x7E0000`. Found from 28 saves across Stage 1 plus scripted moveme
 
   ± is one standard error of the paired difference. Offset 2 stays the default because it follows the training layout, not because it won. Offset 2 against 3 is still open.
 - **The base model is weak here.** Holding right covers about as much ground, though the model takes less than half the damage and gets past spots where holding right gets stuck (river, fence, gates, ledges). It never got near finishing the stage.
-- **It steers mostly with the stick.** Stick right 25% of frames and left 8%, against D-pad right 3% and left 1%. It whips (WEST) 19% and jumps (SOUTH) 9% of the time. Human recordings so far are almost entirely D-pad, so fine-tuning also has to move the model from one to the other. *Decide in M7 whether to convert directions in the training data.*
+- **It steers mostly with the stick.** Stick right 25% of frames and left 8%, against D-pad right 3% and left 1%. It whips (WEST) 19% and jumps (SOUTH) 9% of the time. Human recordings so far are almost entirely D-pad, so fine-tuning also has to move the model from one to the other. We convert directions in the training data to the stick: see M7.
 - **Stick Y:** past the threshold it is positive 8.7% and negative 3.1% of the time; D-pad down and up are 0.7% and 0.3%. The matching ratio fits positive = down.
+
+## Fine-tuning (M7)
+
+- **Targets are aligned.** Each sample's decoded chunk gives exactly the emulator buttons of frames t+2 to t+19, and its image is frame t as seen live (`tests/test_train.py`, on fresh recordings).
+- **The pipeline can memorize.** On one 779-frame episode, 1,200 steps at a learning rate of 2e-4 without image shift gave exactly the right emulator buttons on 94% of frames.
+- **NitroGen's own `serve.py` loads our checkpoints** (95.5% exact on 21 chunks of that episode). It needs the full SigLIP2 weights. Run it in a network namespace (`unshare -rn`), because it unpickles whatever reaches its port.
+- **Cost with the vision tower frozen:** 178M trainable parameters, 6.7 GB peak VRAM, 2.05 steps/s at 64 chunks per step. The GPU is the limit, not video decoding. No gradient checkpointing needed.
+- **The 50% activity filter** drops 17% of the training chunks.
+- **First real runs.** 15.6 min of play, of which one pass through Stage 1; 2,000 steps. Tested from the 10 eval states x 3 seeds, 1,200 frames or until a death, step-locked. Holding right is deterministic, so it has 10 runs, not 30:
+
+  | Model | Distance | Against base | Damage per 1,000 frames | Deaths | Reached the next section |
+  |---|---|---|---|---|---|
+  | base | 312 | | 6.0 | 8/30 | 2/30 |
+  | stick, best validation loss (step 500) | 462 | +150 ± 26 | 5.5 | 5/30 | 4/30 |
+  | stick, last (step 2,000) | 414 | +102 ± 46 | 2.6 | 2/30 | 6/30 |
+  | D-pad, best validation loss (step 1,000) | 387 | +75 ± 47 | 4.8 | 6/30 | 5/30 |
+  | D-pad, last (step 2,000) | 384 | +72 ± 60 | 4.2 | 4/30 | 5/30 |
+  | hold right | 401 | | 9.1 | 3/10 | 0/10 |
+
+  ± is one standard error over the 10 states. The distance rule differs a little from the M5 table, so compare within a table only.
+- **Fine-tuning helps, but distance alone does not separate it from holding right.** It takes less damage and gets through obstacles that stop holding right. The training data passes through these same places, so this shows learning the stage, not generalizing.
+- **Stick targets are the default.** They did better than D-pad here, but the gap is within noise and each was trained once.
+- **Validation loss is a poor guide so far.** It bottoms out around step 500 while play kept getting safer. The validation set was all Stage 2. Judge checkpoints by playing them until there is Stage 1 validation data.
 
 ## Stage 2
 
@@ -143,5 +166,6 @@ Offsets from `0x7E0000`. Found from 28 saves across Stage 1 plus scripted moveme
 
 ## Still open
 
-- VRAM and speed of each freezing option (M7)
+- VRAM and speed with vision layers unfrozen. The option exists (`optim.vision_layers`) but has not been run
+- Whether validation on Stage 1 picks better checkpoints than the last one
 - Execution offset 2 against 3

@@ -47,6 +47,13 @@ python scripts/play_human.py --record practice --state eval-1-2-start
 python scripts/verify_dataset.py data/human-<time>    # reload, replay, compare every frame
 ```
 
+What to record for training:
+
+- **Whole passes of the stage, from the start.** Repeat them: variety in how the same rooms go is what the model learns from. At the end of the stage press F9 to begin another pass, or Esc to finish.
+- **One pass for validation only**, recorded with `--record val`. Recordings named `val-*` are never trained on; they decide which checkpoint is best.
+- **Do not press F8 because you died or got hit.** F8 throws away the whole episode, back to the last F9. The seconds before a death are cut automatically. Use F8 when a pass is useless from end to end.
+- Do not start from the `eval-*` states. Those recordings are left out of training.
+
 Each session is its own dataset, about 1.3 GB per hour. A new episode starts after a game over or F9. F8 marks an episode bad (it is still saved). Quit with Esc so the dataset is finished properly.
 
 ## Save states and RAM
@@ -104,5 +111,21 @@ python scripts/export_split.py                     # data/splits/latest-{train,v
 It cuts deaths (with the 2 s before them), idle stretches and anything tagged, keeps only human play and corrections, and never uses episodes that start from an evaluation state. Settings are in `configs/curation.yaml`.
 
 If the gauge panels are missing, run `make plugins`.
+
+## Fine-tune
+
+```bash
+python scripts/finetune.py                                # base model + data/splits/latest
+python scripts/finetune.py --init runs/<run>/best.pt      # continue from an earlier checkpoint
+tensorboard --logdir runs                                 # losses, and F1 per button
+```
+
+Settings are in `configs/train.yaml`. Takes about 9 minutes per 1,000 steps and 7 GB of VRAM. Close the model server and other GPU programs first.
+
+Each run writes `runs/<name>-<time>/` with `best.pt` (lowest validation loss), `last.pt` and `run.json` (settings, splits, commit, scores). Checkpoints are 2 GB each, so delete the runs you don't need. Then watch one play:
+
+```bash
+python scripts/run_policy.py --ckpt runs/<run>/best.pt --state eval-1-1-start
+```
 
 Steps for later milestones are added as they are built.
