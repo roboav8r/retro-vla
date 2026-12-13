@@ -14,6 +14,7 @@ from rvla.config import DEFAULT_CONFIG, DEFAULT_PLAY_CONFIG, load_config, load_p
 from rvla.env import GameEnv
 from rvla.events import EventType
 from rvla.gamepad import HumanInput
+from rvla.recorder import EpisodeContext, Recorder
 from rvla.session import Decision, Session, Source
 from rvla.ui import Pacer, Window
 
@@ -41,13 +42,26 @@ def main() -> None:
     parser.add_argument("--scale", type=int, help="window upscale (default: from the config)")
     parser.add_argument("--max-frames", type=int, help="stop after this many frames")
     parser.add_argument("--mute", action="store_true", help="play without sound")
+    parser.add_argument(
+        "--record",
+        nargs="?",
+        const="human",
+        metavar="NAME",
+        help="record to data/NAME-<time> (default name: human)",
+    )
     args = parser.parse_args()
     config, play = load_config(args.config), load_play_config(args.play_config)
 
     env = GameEnv(config, state=args.state)
+    recorder = None
+    if args.record:
+        print("Starting the recorder...")
+        recorder = Recorder(config, play.record, args.record, EpisodeContext())
+        print(f"Recording to {recorder.root}")
     window = Window(config.game.title, config.game.frame_size, args.scale or play.window.scale)
     human = HumanInput(play.pad, play.keyboard)
-    session = Session(env, ActionMapper(config), HumanController(human), play.rewind)
+    listeners = (recorder,) if recorder else ()
+    session = Session(env, ActionMapper(config), HumanController(human), play.rewind, listeners)
     pacer = Pacer(config.game.fps)
     audio = None
     if not args.mute:
@@ -115,6 +129,10 @@ def main() -> None:
         pacer.wait()
 
     print(f"{frames} frames: {pacer.summary()}")
+    session.end_episode()
+    if recorder:
+        print("Saving...")
+        print(f"Saved {recorder.close()} episodes to {recorder.root}")
     if audio:
         print(f"Sound: {audio.queue.underruns} dropouts")
         audio.close()

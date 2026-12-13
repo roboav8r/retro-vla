@@ -84,6 +84,14 @@ Offsets from `0x7E0000`. Found from 28 saves across Stage 1 plus scripted moveme
 ## LeRobot 0.7.1
 
 - v3 datasets pack many episodes into one mp4.
+- Video settings, measured on 1,200 frames from three rooms:
+
+  | H.264 setting | GB per hour | Worst / mean PSNR | Random read |
+  |---|---|---|---|
+  | 4:2:0, crf 12, keyframe every 2 (LeRobot's default layout) | 3.2 | 24 / 29 dB | 2.4 ms |
+  | 4:4:4, crf 12, every 2 | 4.6 | 32 / 37 dB | 3.7 ms |
+  | **4:4:4, crf 0, every 30 (used)** | **1.3** | **52 / 55 dB** | **8.2 ms** |
+
 - The streaming encoder drops frames by default when it falls behind (`encoder_drop_on_full=True`), which would break frame/action alignment.
 
 ## FiftyOne 1.22.1
@@ -91,6 +99,11 @@ Offsets from `0x7E0000`. Found from 28 saves across Stage 1 plus scripted moveme
 - **There is a native `fo.types.LeRobotDataset` importer, and we don't use it.** It reads episode metadata only (index, task, length, fps) and creates no frame-level fields, so actions, RAM variables and flags would not be queryable.
 - A newer FiftyOne can migrate a shared database so that older versions can't open it. `make env` gives this env its own database and plugin directories.
 - Sensor-sync plugin: a `vector` gauge shows one scalar per channel, not x/y. Stick axes use `signed` gauges.
+
+## Planned: attention overlay (after M5)
+
+- NitroGen's action tokens cross-attend to the 256 image tokens (a 16x16 patch grid) in DiT blocks 0, 2, 4 and 6, so there is a natural heatmap per planned action. Capture it with hooks in our package and store it as a frame-level `fo.Heatmap` in M6.
+- Attention shows where the model looked, not what caused the action, and the tokens have already been mixed by the vision tower and the VL layers. Pair it with an occlusion test before drawing conclusions.
 
 ## Still open
 

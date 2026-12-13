@@ -32,11 +32,12 @@ class GameEnv:
     ) -> None:
         register_integrations()
         self.config = config
+        self.state_name = state or config.game.default_state
         if record_dir is not None:
             Path(record_dir).mkdir(parents=True, exist_ok=True)
         self._env = retro.make(
             config.game.id,
-            state=state or config.game.default_state,
+            state=self.state_name,
             inttype=retro.data.Integrations.ALL,
             # FILTERED (the default) silently drops START and SELECT.
             use_restricted_actions=retro.Actions.ALL,
@@ -78,6 +79,7 @@ class GameEnv:
     def load_state(self, name: str) -> tuple[np.ndarray, dict[str, int]]:
         """Make a named state the start state and reset to it."""
         self._env.load_state(name, retro.data.Integrations.ALL)
+        self.state_name = name
         return self.reset()
 
     def set_ram_var(self, name: str, value: int) -> None:

@@ -48,7 +48,20 @@ class Controller(Protocol):
 
 
 @dataclass(frozen=True)
+class EpisodeInfo:
+    """Where an episode started. Children of a rewind point back to their parent."""
+
+    number: int
+    start_state: str  # name of the save state the session was started from
+    initial_state: bytes  # emulator state before frame 0, for exact replay
+    parent_episode: int | None = None
+    branch_frame: int | None = None
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
 class Snapshot:
+    episode: int
     frame_index: int
     state: bytes
     frame: np.ndarray  # what was on screen, since states do not redraw until stepped
@@ -67,10 +80,17 @@ class Step:
     reward: float
     done: bool
     decision: Decision
+    event: EventType  # the last event logged just before this step
 
 
-class StepListener(Protocol):
-    def __call__(self, step: Step) -> None: ...
+class SessionListener(Protocol):
+    """Told about everything that happens. Episodes with no steps are never reported."""
+
+    def on_start(self, info: EpisodeInfo) -> None: ...
+
+    def on_step(self, step: Step) -> None: ...
+
+    def on_end(self, info: EpisodeInfo, events: list[Event]) -> None: ...
 
 
 class Session:
@@ -82,7 +102,7 @@ class Session:
         mapper: ActionMapper,
         controller: Controller,
         rewind: RewindConfig,
-        listeners: tuple[StepListener, ...] = (),
+        listeners: tuple[SessionListener, ...] = (),
     ) -> None:
         self._env = env
         self._mapper = mapper
@@ -92,21 +112,41 @@ class Session:
         capacity = int(rewind.buffer_seconds * env.config.game.fps / self._every) + 1
         self.snapshots: deque[Snapshot] = deque(maxlen=capacity)
         self.events: list[Event] = []
+        self.frame_index = 0
+        self._next_number = 0
+        self._pending = EventType.NONE
         self.reset()
 
     def reset(self) -> None:
-        """Start a new episode from the environment's start state."""
+        """End the current episode and start one from the environment's start state."""
+        self.end_episode()
         self.frame, self.ram = self._env.reset()
+        self.snapshots.clear()
+        self._begin(EpisodeInfo(self._next_number, self._env.state_name, self._env.get_state()))
+
+    def end_episode(self) -> None:
+        """Report the current episode as finished. Call once more when the session is over."""
+        if self.frame_index > 0:
+            for listener in self._listeners:
+                listener.on_end(self.episode, list(self.events))
+            self._next_number += 1
+        self.frame_index = 0
+
+    def _begin(self, info: EpisodeInfo) -> None:
+        self.episode = info
         self.frame_index = 0
         self.done = False
-        self.snapshots.clear()
-        self.events.clear()
+        self.events = []
+        self._pending = EventType.NONE
         self.controller.reset()
 
     def step(self) -> Step:
         """Ask the controller for an action and advance one frame."""
         if self.done:
             raise RuntimeError("episode is over; call reset() or rewind()")
+        if self.frame_index == 0:
+            for listener in self._listeners:
+                listener.on_start(self.episode)
         if self.frame_index % self._every == 0:
             self.snapshots.append(self.snapshot())
 
@@ -115,29 +155,58 @@ class Session:
         emulator_action = self._mapper.to_emulator(action)
         frame, reward, done, ram = self._env.step(emulator_action)
         step = Step(
-            self.frame_index, self.frame, self.ram, action, emulator_action, reward, done, decision
+            frame_index=self.frame_index,
+            frame=self.frame,
+            ram=self.ram,
+            action=action,
+            emulator_action=emulator_action,
+            reward=reward,
+            done=done,
+            decision=decision,
+            event=self._pending,
         )
+        self._pending = EventType.NONE
         self.frame, self.ram, self.done = frame, ram, done
         self.frame_index += 1
         for listener in self._listeners:
-            listener(step)
+            listener.on_step(step)
         return step
 
     def snapshot(self) -> Snapshot:
         """Capture the current moment."""
-        return Snapshot(self.frame_index, self._env.get_state(), self.frame.copy(), dict(self.ram))
+        return Snapshot(
+            self.episode.number,
+            self.frame_index,
+            self._env.get_state(),
+            self.frame.copy(),
+            dict(self.ram),
+        )
 
-    def rewind(self, snapshot: Snapshot) -> None:
-        """Jump back to a snapshot and drop any that came after it."""
-        self.log(EventType.REWIND, to_frame=snapshot.frame_index)
+    def rewind(self, snapshot: Snapshot, reason: str | None = None) -> None:
+        """Jump back to a snapshot, as a new episode branching off the one it came from.
+
+        Older snapshots stay available, so it is possible to rewind further back later.
+        """
+        self.log(EventType.REWIND, to_episode=snapshot.episode, to_frame=snapshot.frame_index)
+        start_state = self.episode.start_state
+        self.end_episode()
         self._env.set_state(snapshot.state)
         self.frame, self.ram = snapshot.frame, dict(snapshot.ram)
-        self.frame_index = snapshot.frame_index
-        self.done = False
-        while self.snapshots and self.snapshots[-1].frame_index >= snapshot.frame_index:
+        key = (snapshot.episode, snapshot.frame_index)
+        while self.snapshots and (self.snapshots[-1].episode, self.snapshots[-1].frame_index) > key:
             self.snapshots.pop()
-        self.controller.reset()
+        self._begin(
+            EpisodeInfo(
+                self._next_number,
+                start_state,
+                snapshot.state,
+                parent_episode=snapshot.episode,
+                branch_frame=snapshot.frame_index,
+                reason=reason,
+            )
+        )
 
     def log(self, event: EventType, **data: Any) -> None:
         """Record an event at the current frame."""
         self.events.append(Event(event, self.frame_index, data))
+        self._pending = event

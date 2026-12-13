@@ -39,6 +39,16 @@ Saved states go to `integrations/<game>/`. On exit the script prints frame timin
 
 To measure the full press-to-screen delay, film the pad and screen together in slow motion (240 fps) and count the frames between the button going down and the character reacting.
 
+## Record and verify
+
+```bash
+python scripts/play_human.py --record                 # data/human-<time>/
+python scripts/play_human.py --record practice --state eval-1-2-start
+python scripts/verify_dataset.py data/human-<time>    # reload, replay, compare every frame
+```
+
+Each session is its own dataset, about 1.3 GB per hour. A new episode starts after a game over or F9. F8 marks an episode bad (it is still saved). Quit with Esc so the dataset is finished properly.
+
 ## Save states and RAM
 
 ```bash

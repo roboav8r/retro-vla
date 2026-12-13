@@ -96,6 +96,19 @@ class AudioConfig(_Strict):
     latency_ms: float = Field(gt=0)
 
 
+class RecordConfig(_Strict):
+    data_dir: Path
+    crf: int = Field(ge=0, le=51)
+    keyframe_every: int = Field(ge=1)
+    preset: str
+    min_free_gb: float = Field(ge=0)
+
+    @property
+    def root(self) -> Path:
+        """Where datasets live. Relative paths are taken from the repo root."""
+        return REPO_ROOT / self.data_dir
+
+
 class RewindConfig(_Strict):
     snapshot_every: int = Field(ge=1)
     buffer_seconds: float = Field(gt=0)
@@ -113,6 +126,7 @@ class PlayConfig(_Strict):
     pad: PadConfig
     window: WindowConfig
     audio: AudioConfig
+    record: RecordConfig
     rewind: RewindConfig
     keyboard: dict[str, str]
     hotkeys: HotkeyConfig

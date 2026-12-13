@@ -12,6 +12,13 @@ audio:
   volume: 0.8
   latency_ms: 50            # raise this if the sound crackles
 
+record:
+  data_dir: data            # relative to the repo, or an absolute path on another disk
+  crf: 0                    # video quality, lower is better (0 = lossless apart from color rounding)
+  keyframe_every: 30        # frames; smaller files when larger, slower random reads
+  preset: veryfast
+  min_free_gb: 5            # refuse to record with less free disk than this
+
 rewind:
   snapshot_every: 15        # frames between snapshots
   buffer_seconds: 30

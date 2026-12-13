@@ -61,28 +61,75 @@ class Scripted:
         self.resets += 1
 
 
-def test_session_rewind_replays_exactly(env):
-    steps = []
-    rewind = load_play_config().rewind
-    controller = Scripted()
-    session = Session(env, ActionMapper(env.config), controller, rewind, (steps.append,))
+class Log:
+    """Collects what a session reports."""
+
+    def __init__(self):
+        self.episodes = []
+
+    def on_start(self, info):
+        self.episodes.append((info, [], []))
+
+    def on_step(self, step):
+        self.episodes[-1][1].append(step)
+
+    def on_end(self, info, events):
+        assert info is self.episodes[-1][0]
+        self.episodes[-1][2].extend(events)
+
+
+class Looping(Scripted):
+    """Input that depends on time since ``offset``, to repeat a parent's actions in a branch."""
+
+    offset = 0
+
+    def decide(self, frame, frame_index):
+        return super().decide(frame, frame_index + self.offset)
+
+
+def test_rewind_branches_and_replays_exactly(env):
+    log, controller = Log(), Looping()
+    session = Session(env, ActionMapper(env.config), controller, load_play_config().rewind, (log,))
     for _ in range(200):
         session.step()
     target = session.snapshots[-5]
-    session.rewind(target)
-    assert session.frame_index == target.frame_index
-    assert session.events[-1].type is EventType.REWIND
-    assert session.events[-1].frame == 200
-    assert controller.resets == 2
+    session.log(EventType.BAD_FLAG)
+    session.rewind(target, reason="fell")
+    assert session.frame_index == 0
+    controller.offset = target.frame_index
     for _ in range(200 - target.frame_index):
         session.step()
-    original, replay = steps[target.frame_index : 200], steps[200:]
+    further_back = session.snapshots[0]
+    session.rewind(further_back)
+    session.rewind(further_back)  # an episode with no steps must not use up a number
+    session.step()
+    session.end_episode()
+
+    (first, steps, events), (child, replay, _), (second, _, _) = log.episodes
+    assert [first.number, child.number, second.number] == [0, 1, 2]
+    assert first.parent_episode is None
+    assert (child.parent_episode, child.branch_frame, child.reason) == (
+        0, target.frame_index, "fell",
+    )  # fmt: skip
+    assert (second.parent_episode, second.branch_frame) == (0, further_back.frame_index)
+    assert [e.type for e in events] == [EventType.BAD_FLAG, EventType.REWIND]
+    original = steps[target.frame_index :]
     assert len(original) == len(replay) > 0
     for a, b in zip(original, replay, strict=True):
-        assert a.frame_index == b.frame_index and a.ram == b.ram
+        assert a.ram == b.ram
         np.testing.assert_array_equal(a.frame, b.frame)
-    indices = [s.frame_index for s in session.snapshots]
-    assert indices == sorted(set(indices))
+
+
+def test_event_is_attached_to_the_next_step(env):
+    log = Log()
+    rewind = load_play_config().rewind
+    session = Session(env, ActionMapper(env.config), Scripted(), rewind, (log,))
+    session.step()
+    session.log(EventType.SAVE_STATE)
+    session.step()
+    session.step()
+    events = [s.event for s in log.episodes[0][1]]
+    assert events == [EventType.NONE, EventType.SAVE_STATE, EventType.NONE]
 
 
 def test_snapshot_buffer_is_bounded(env):
@@ -126,3 +173,39 @@ def test_eval_states_match_their_labels(env):
         assert config.block_label(ram) in item.state
         assert ram["health"] == config.eval_normalize["health"]
         assert ram["boss_health"] == 16
+
+
+def test_recording_reloads_and_replays(env, tmp_path):
+    """Record two linked episodes, then run the same check as scripts/verify_dataset.py."""
+    import json
+    import subprocess
+    import sys
+
+    from rvla.config import REPO_ROOT
+    from rvla.recorder import EpisodeContext, Recorder
+
+    play = load_play_config()
+    record = play.record.model_copy(update={"data_dir": tmp_path})
+    recorder = Recorder(env.config, record, "test", EpisodeContext(dagger_round=3))
+    session = Session(env, ActionMapper(env.config), Scripted(), play.rewind, (recorder,))
+    for _ in range(150):
+        session.step()
+    session.log(EventType.BAD_FLAG)
+    session.rewind(session.snapshots[-4], reason="fell")
+    for _ in range(90):
+        session.step()
+    session.end_episode()
+    assert recorder.close() == 2
+
+    sidecar = json.loads((recorder.root / "sidecars" / "episode_000001.json").read_text())
+    assert (sidecar["parent_episode"], sidecar["reason"], sidecar["length"]) == (0, "fell", 90)
+    assert sidecar["dagger_round"] == 3 and sidecar["config_hash"] == env.config.hash
+    events = (recorder.root / "events.jsonl").read_text().splitlines()
+    assert [json.loads(e)["type"] for e in events] == ["bad_flag", "rewind"]
+
+    script = str(REPO_ROOT / "scripts" / "verify_dataset.py")
+    result = subprocess.run(
+        [sys.executable, script, str(recorder.root)], capture_output=True, text=True
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "All 2 episodes replay exactly" in result.stdout
