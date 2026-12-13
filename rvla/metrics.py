@@ -22,9 +22,22 @@ class EpisodeMetrics:
     deaths: int = 0
     damage: int = 0
     score_gain: int = 0
-    max_section: int = 0
-    max_position: int = 0  # furthest position within max_section
+    max_section: int = -1
+    max_position: int = -1  # furthest position within max_section
     block: str = "?"
+
+    def update(self, config: GameConfig, now: dict[str, int], last: dict[str, int] | None) -> None:
+        """Account for one frame, given the RAM variables before it (None at the start)."""
+        self.frames += 1
+        progress = config.progress
+        reached = (now[progress.section_var], now[progress.position_var])
+        if reached > (self.max_section, self.max_position):
+            self.max_section, self.max_position = reached
+            self.block = config.block_label(now)
+        if last is not None:
+            self.deaths += _drop(last, now, "lives")
+            self.damage += _drop(last, now, "health")
+            self.score_gain += _drop(now, last, "score")
 
 
 class MetricsListener:
@@ -35,22 +48,12 @@ class MetricsListener:
         self.episodes: list[EpisodeMetrics] = []
 
     def on_start(self, info: EpisodeInfo) -> None:
-        self._current = EpisodeMetrics(info.number, info.start_state, max_section=-1)
+        self._current = EpisodeMetrics(info.number, info.start_state)
         self._last: dict[str, int] | None = None
 
     def on_step(self, step: Step) -> None:
-        now, last, metrics = step.ram, self._last, self._current
-        metrics.frames += 1
-        progress = self._config.progress
-        reached = (now[progress.section_var], now[progress.position_var])
-        if reached > (metrics.max_section, metrics.max_position):
-            metrics.max_section, metrics.max_position = reached
-            metrics.block = self._config.block_label(now)
-        if last is not None:
-            metrics.deaths += _drop(last, now, "lives")
-            metrics.damage += _drop(last, now, "health")
-            metrics.score_gain += _drop(now, last, "score")
-        self._last = now
+        self._current.update(self._config, step.ram, self._last)
+        self._last = step.ram
 
     def on_end(self, info: EpisodeInfo, events: list[Event]) -> None:
         self.episodes.append(self._current)

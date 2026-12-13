@@ -14,6 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG = REPO_ROOT / "configs" / "castlevania4.yaml"
 DEFAULT_PLAY_CONFIG = REPO_ROOT / "configs" / "play.yaml"
 DEFAULT_POLICY_CONFIG = REPO_ROOT / "configs" / "policy.yaml"
+DEFAULT_CURATION_CONFIG = REPO_ROOT / "configs" / "curation.yaml"
 
 FrameFit = Literal["stretch", "pillarbox"]
 
@@ -163,3 +164,27 @@ def load_policy_config(path: str | Path = DEFAULT_POLICY_CONFIG) -> PolicyConfig
     """Load and validate the model and action timing settings."""
     with open(path) as f:
         return PolicyConfig.model_validate(yaml.safe_load(f))
+
+
+class SplitConfig(_Strict):
+    sources: list[str]
+    exclude_labels: list[str]
+    exclude_tags: list[str]
+    min_frames: int = Field(ge=1)
+    val_fraction: float = Field(ge=0, lt=1)
+    seed: int
+
+
+class CurationConfig(_Strict):
+    clip_scale: int = Field(ge=1)
+    idle_seconds: float = Field(gt=0)
+    death_lead_seconds: float = Field(ge=0)
+    map_every: int = Field(ge=1)
+    embedding_every: int = Field(ge=1)
+    split: SplitConfig
+
+
+def load_curation_config(path: str | Path = DEFAULT_CURATION_CONFIG) -> CurationConfig:
+    """Load and validate the FiftyOne and split settings."""
+    with open(path) as f:
+        return CurationConfig.model_validate(yaml.safe_load(f))

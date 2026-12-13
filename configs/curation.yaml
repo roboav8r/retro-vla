@@ -1,0 +1,15 @@
+# How recordings are shown in FiftyOne and turned into training splits. Shared by every game.
+clip_scale: 3             # upscale of the copies FiftyOne plays
+idle_seconds: 2.0         # nothing pressed for this long becomes an "idle" segment
+death_lead_seconds: 2.0   # a "death" segment starts this long before health runs out
+
+map_every: 15             # frames between focus and attention maps; each is shown until the next
+embedding_every: 30       # frames between images in the embeddings dataset
+
+split:
+  sources: [human, correction]
+  exclude_labels: [death, idle]   # segments cut from training
+  exclude_tags: [bad, exclude]    # episodes or segments with these tags are cut too
+  min_frames: 60                  # drop leftovers shorter than this
+  val_fraction: 0.15
+  seed: 0

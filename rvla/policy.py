@@ -111,18 +111,26 @@ def load_model(path: Path, device: str = "cuda") -> LoadedModel:
     return LoadedModel(model, tokenizer, processor, ckpt_config)
 
 
-def sample_actions(model: NitroGen, data: dict[str, Any], noise: torch.Tensor) -> torch.Tensor:
+def sample_actions(
+    model: NitroGen,
+    data: dict[str, Any],
+    noise: torch.Tensor,
+    steps: int | None = None,
+    vision: torch.Tensor | None = None,
+) -> torch.Tensor:
     """``NitroGen.get_action`` with the noise passed in and the image encoded only once.
 
     Upstream reruns the vision-language layers at each flow step although their input never
-    changes. ``tests/test_policy.py`` checks that the results are identical.
+    changes. ``tests/test_policy.py`` checks that the results are identical. ``vision`` takes
+    image features that are already encoded.
     """
     import torch
 
-    steps = model.num_inference_timesteps
+    steps = steps or model.num_inference_timesteps
     embodiment = data["embodiment_id"]
     actions = noise
-    vision = model.encode_images(data["images"])
+    if vision is None:
+        vision = model.encode_images(data["images"])
     vl_embs = None
     for i in range(steps):
         t = int(i / steps * model.num_timestep_buckets)
@@ -168,7 +176,11 @@ class InProcessBackend:
 
     def predict(self, frame: np.ndarray, seed: int) -> np.ndarray:
         """Plan a chunk. The same frame and seed give the same chunk."""
-        return self.predict_prepared(prepare_frame(frame, self._fit), seed)
+        return self.predict_prepared(self.prepare(frame), seed)
+
+    def prepare(self, frame: np.ndarray) -> np.ndarray:
+        """Resize a raw frame the way this model is run."""
+        return prepare_frame(frame, self._fit)
 
     def predict_prepared(self, image: np.ndarray, seed: int) -> np.ndarray:
         """Plan from an image that is already the model's input size."""

@@ -75,4 +75,32 @@ python scripts/run_policy.py --ckpt runs/<run>/best.pt                 # a fine-
 
 Every run is recorded to `data/policy-<time>/`, with scores and timing in `run.json`. Esc stops early. Timing settings are in `configs/policy.yaml`. Only one program here may use the GPU at a time; a second one stops with an error.
 
+## Inspect and curate in FiftyOne
+
+```bash
+python scripts/fo_load.py --launch                 # add new recordings, open the App
+python scripts/fo_load.py --embeddings             # also update the Embeddings dataset (GPU)
+python scripts/fo_load.py --maps KEY [KEY ...]     # add heatmaps to episodes, by episode_key (GPU)
+python scripts/fo_load.py --maps tagged            # ... or to episodes tagged "maps" in the App
+python scripts/fo_load.py --rebuild                # start over; loses tags and edits
+```
+
+Recordings still in progress are skipped. Loading again only adds new episodes.
+
+- **Saved views** (top left): `deaths`, `damage`, `idle`, `marked bad`, `model vs human`, and `interventions` once there are any.
+- **Episode view:** the Sensor Gauges and Sensor Traces panels follow the video. Click a trace to jump there. Split the panels with the buttons beside the tabs.
+- **`frames.focus`** (orange) shows which parts of the screen the model's plan depends on. `frames.attention` (blue) is there for comparison and is misleading: see `docs/FINDINGS.md`.
+- **Leave something out of training:** tag an episode, or a segment, `exclude`. Episodes marked bad with F8 carry the tag `bad`; remove it to use them after all.
+- **Embeddings:** open the `...-frames` dataset, add the Embeddings panel and pick `frames_umap`.
+
+Then write the training lists:
+
+```bash
+python scripts/export_split.py                     # data/splits/latest-{train,val}.json
+```
+
+It cuts deaths (with the 2 s before them), idle stretches and anything tagged, keeps only human play and corrections, and never uses episodes that start from an evaluation state. Settings are in `configs/curation.yaml`.
+
+If the gauge panels are missing, run `make plugins`.
+
 Steps for later milestones are added as they are built.

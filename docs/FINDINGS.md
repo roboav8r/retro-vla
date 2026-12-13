@@ -61,6 +61,8 @@ Offsets from `0x7E0000`. Found from 28 saves across Stage 1 plus scripted moveme
 - `section` then `x` is a good progress measure in Stage 1, which runs left to right. Later stages also scroll vertically or leftwards, so check this again there.
 - Vertical camera position has not been looked for: nothing in Stage 1 was used to test it.
 
+- **Death:** `health` falls to 0, `lives` drops about 147 frames later, and `health` refills 16 frames after that (9 deaths in human play). The one fall by the model showed `health` reach 0 only when the life was lost, so the lead-up matters.
+
 ## Castlevania IV controls
 
 - B jumps and Y whips (each button pressed alone from the start state).
@@ -100,10 +102,16 @@ Offsets from `0x7E0000`. Found from 28 saves across Stage 1 plus scripted moveme
 - A newer FiftyOne can migrate a shared database so that older versions can't open it. `make env` gives this env its own database and plugin directories.
 - Sensor-sync plugin: a `vector` gauge shows one scalar per channel, not x/y. Stick axes use `signed` gauges.
 
-## Planned: attention overlay (after M5)
+- **Never name a field with `_state` in it.** When a saved view is deleted, FiftyOne checks whether the text of the view contains `_state` to decide if a temporary dataset sits behind it (`_handle_delete_generated_saved_view` in `core/dataset.py`). A view filtering on our old `start_state` field matched, so FiftyOne marked the *main* dataset as temporary and deleted it, tags included, at the next clean-up. The field is now `started_from`, `save_views` checks the flag, and `tests/test_fo_dataset.py` covers it. Saved views that people make are equally at risk if a field like that returns.
+- **The gauge plugin does not follow playback in 1.22 without a fix.** It reads a timeline that the episode view no longer creates. `scripts/patch_sync_plugin.py` connects it to the player object (`modalLooker`: `frameNumber`, `subscribeToState`, `seekToFrame`). Our own HUD in M10 should use the same route.
+- FiftyOne cannot infer the type of a field whose values are all empty, so those are declared.
 
-- NitroGen's action tokens cross-attend to the 256 image tokens (a 16x16 patch grid) in DiT blocks 0, 2, 4 and 6, so there is a natural heatmap per planned action. Capture it with hooks in our package and store it as a frame-level `fo.Heatmap` in M6.
-- Attention shows where the model looked, not what caused the action, and the tokens have already been mixed by the vision tower and the VL layers. Pair it with an occlusion test before drawing conclusions.
+## What the model depends on (M6)
+
+- **Attention is not a useful picture of this model.** Cross-attention from the planned actions to the image patches (DiT blocks 0, 2, 4, 6) lands on blank background and stays on one patch at the left edge for whole episodes, as "register" tokens do in other vision transformers. Its correlation with the occlusion test below was -0.05 to -0.24 on 8 frames.
+- **Occlusion is.** `focus` grays out each cell of an 8x8 grid and measures how much the planned actions change. It usually highlights the player, and sometimes enemies.
+- **One noise seed is not enough.** Maps of the same frame from two seeds correlate between -0.08 and 0.81. Averaged over 8 seeds with 2 flow steps, they correlate 0.79 to 0.96 with a 16-seed, 16-step reference, at about 1 s per map.
+- Each map is scaled to its own maximum, so compare places within a frame, not brightness between frames. `focus_strength` holds the maximum.
 
 ## NitroGen zero-shot (M5)
 
@@ -130,7 +138,7 @@ Offsets from `0x7E0000`. Found from 28 saves across Stage 1 plus scripted moveme
 
 ## Stage 2
 
-- `section` 8 is 2-1 and 9 is 2-2. 10 follows the boss and has not been matched to a block yet.
+- `section` 8 is 2-1 and 9 is 2-2. 10 and 11 are 2-3. 12 starts on the Stage 3 map.
 - **`x` is not a progress measure in 2-1:** saves made in order read 1288, 1914, 1778, 1627, 2542, because the route doubles back. Fix before using Stage 2 states for evaluation.
 
 ## Still open
