@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG = REPO_ROOT / "configs" / "castlevania4.yaml"
+DEFAULT_PLAY_CONFIG = REPO_ROOT / "configs" / "play.yaml"
 
 
 class _Strict(BaseModel):
@@ -65,3 +66,47 @@ def load_config(path: str | Path = DEFAULT_CONFIG) -> GameConfig:
     """Load and validate a game config."""
     with open(path) as f:
         return GameConfig.model_validate(yaml.safe_load(f))
+
+
+class PadConfig(_Strict):
+    deadzone: float = Field(ge=0, lt=1)
+    takeover_deadzone: float = Field(gt=0, lt=1)
+    flag_button: str
+    flag_chord: list[str]
+
+
+class WindowConfig(_Strict):
+    scale: int = Field(ge=1)
+
+
+class AudioConfig(_Strict):
+    volume: float = Field(ge=0, le=1)
+    latency_ms: float = Field(gt=0)
+
+
+class RewindConfig(_Strict):
+    snapshot_every: int = Field(ge=1)
+    buffer_seconds: float = Field(gt=0)
+
+
+class HotkeyConfig(_Strict):
+    quit: str
+    pause: str
+    save_state: str
+    mark_bad_episode: str
+    reset: str
+
+
+class PlayConfig(_Strict):
+    pad: PadConfig
+    window: WindowConfig
+    audio: AudioConfig
+    rewind: RewindConfig
+    keyboard: dict[str, str]
+    hotkeys: HotkeyConfig
+
+
+def load_play_config(path: str | Path = DEFAULT_PLAY_CONFIG) -> PlayConfig:
+    """Load and validate the input, window and correction settings."""
+    with open(path) as f:
+        return PlayConfig.model_validate(yaml.safe_load(f))

@@ -47,7 +47,22 @@ The config was read with HTTP range requests and a restricted unpickler, without
 ## Castlevania IV controls
 
 - B jumps and Y whips (each button pressed alone from the start state).
-- A, X, L, R show nothing without a sub-weapon. To confirm in play.
+- R uses the sub-weapon (confirmed in human play). A, X and L did nothing when pressed alone at the start.
+
+## Audio
+
+- The core gives about 532 stereo int16 samples per frame at 32,040 Hz, and the count varies (519 to 586; sometimes 0). `rvla/audio.py` buffers 50 ms and stretches by up to 0.5% to stay in step with the sound card.
+
+## Window and frame timing
+
+- pygame's default window surface blocks on the 100 Hz monitor's refresh and made up to 59 of 900 frames late. A `pygame._sdl2.video.Renderer` with `vsync=False` had none late in three runs of 900, at p99 16.7 ms.
+- SDL maps Nintendo-style pads by label unless `SDL_GAMECONTROLLER_USE_BUTTON_LABELS=0` is set before it starts. `rvla/gamepad.py` sets it.
+
+## Gamepad
+
+- Switch Pro Controller over Bluetooth (`hid_nintendo` driver). With positional mapping on, all face buttons, shoulders, triggers, SELECT, START, HOME, D-pad up/left and left stick directions read correctly (`scripts/check_gamepad.py`, 2026-12-12).
+- SDL exposes HOME as GUIDE, so it can be the "that was bad" button.
+- Reports arrive every 10.5 ms (p50), 14.0 ms (p95), 17.6 ms (p99), adding about 5 ms of input delay on average. There was one 1.2 s gap in 8 s, cause unknown: a pause in stick movement or a Bluetooth dropout. Full press-to-screen delay is not measured.
 
 ## LeRobot 0.7.1
 
@@ -62,7 +77,5 @@ The config was read with HTTP range requests and a restricted unpickler, without
 
 ## Still open
 
-- Castlevania IV sub-weapon button (M2)
-- Gamepad layout under SDL, GUIDE button, Bluetooth report timing (M2)
 - Latency and VRAM for inference (M5) and for each freezing option (M7)
 - Whether NitroGen steers 2D games with the stick or the D-pad (M5)

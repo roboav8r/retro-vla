@@ -33,11 +33,11 @@ stick:
 # Buttons the policy may not press unless --allow-menu is given.
 menu_buttons: [START, BACK]
 
-# In-game meaning of emulator buttons, checked by pressing each one alone.
-# The sub-weapon button is still to be confirmed (needs a weapon in hand).
+# In-game meaning of emulator buttons, checked in play.
 controls:
   jump: B
   whip: Y
+  sub_weapon: R
 
 # RAM variables recorded per frame. M3 adds stage, block, x, y and camera_x.
 ram_vars: [health, lives, magic, score]

@@ -1,0 +1,40 @@
+# Input, window and correction settings. Shared by every game.
+pad:
+  deadzone: 0.15            # stick movement below this reads as zero
+  takeover_deadzone: 0.35   # stick movement that counts as the human taking over
+  flag_button: GUIDE        # the "that was bad" button
+  flag_chord: [BACK, START] # fallback if the pad or desktop swallows GUIDE
+
+window:
+  scale: 4                  # integer upscale
+
+audio:
+  volume: 0.8
+  latency_ms: 50            # raise this if the sound crackles
+
+rewind:
+  snapshot_every: 15        # frames between snapshots
+  buffer_seconds: 30
+
+# Keyboard fallback, as pygame key names -> pad buttons.
+keyboard:
+  up: DPAD_UP
+  down: DPAD_DOWN
+  left: DPAD_LEFT
+  right: DPAD_RIGHT
+  z: SOUTH
+  x: EAST
+  a: WEST
+  s: NORTH
+  q: LEFT_SHOULDER
+  w: RIGHT_SHOULDER
+  return: START
+  right shift: BACK
+  f1: GUIDE
+
+hotkeys:
+  quit: escape
+  pause: p
+  save_state: f5
+  mark_bad_episode: f8
+  reset: f9

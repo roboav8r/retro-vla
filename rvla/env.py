@@ -61,6 +61,20 @@ class GameEnv:
         """Current values of the RAM variables named in the config."""
         return self._select(self._env.data.lookup_all())
 
+    @property
+    def audio_rate(self) -> float:
+        """Audio sample rate at the console's native speed."""
+        return self._env.em.get_audio_rate()
+
+    @property
+    def native_fps(self) -> float:
+        """The console's exact frame rate (about 60.1 on SNES)."""
+        return self._env.em.get_screen_rate()
+
+    def get_audio(self) -> np.ndarray:
+        """Samples from the last frame, int16 with shape (n, 2). ``n`` varies."""
+        return self._env.em.get_audio()
+
     def get_state(self) -> bytes:
         """Snapshot the emulator."""
         return self._env.em.get_state()
