@@ -159,6 +159,24 @@ Offsets from `0x7E0000`. Found from 28 saves across Stage 1 plus scripted moveme
 - **Stick targets are the default.** They did better than D-pad here, but the gap is within noise and each was trained once.
 - **Validation loss is a poor guide so far.** It bottoms out around step 500 while play kept getting safer. The validation set was all Stage 2. Judge checkpoints by playing them until there is Stage 1 validation data.
 
+### Round 1: more Stage 1 data
+
+43.0 min of play (four Stage 1 passes, five boss fights, some Stage 2), 4,000 steps from the base model, and a full Stage 1 pass for validation. Same test as above with 6 seeds, so 60 runs each:
+
+| Model | Distance | Damage per 1,000 frames | Deaths | Reached the next section | Loss / exact match on the new validation pass |
+|---|---|---|---|---|---|
+| base | 306 | 4.7 | 11 | 4 | 0.0186 / 31% |
+| first fine-tune (15.6 min), last | 409 | 3.3 | 4 | 9 | 0.0147 / 49% |
+| round 1, best validation loss (step 2,000) | 428 | 5.4 | 9 | 8 | 0.0123 / 55% |
+| round 1, last (step 4,000) | 443 | 3.8 | 8 | 9 | 0.0123 / 53% |
+
+- **More data predicts a person better but did not measurably play better.** Distance against the first fine-tune is +34 ± 49 (one standard error over 10 states); deaths are 8 against 4, also within noise. Both beat the base model on distance.
+- **Three seeds flattered the first fine-tune.** With six, its damage is 30% below the base model's, not half, and the base model's deaths fell from 27% to 18% of runs. Use at least 6 seeds.
+- By state, the 1-2 start improved most (219 to 506) and the bridge got worse (623 to 399). These were picked after looking, so treat them as hints.
+- Loss is flat from about step 2,000, so longer training on this data is unlikely to help.
+- The sub-weapon is never predicted at the right time (F1 of 0 for R). It is pressed in under 1% of frames.
+- One run beat the boss from the test state, and so did one earlier run of the first fine-tune.
+
 ## Stage 2
 
 - `section` 8 is 2-1 and 9 is 2-2. 10 and 11 are 2-3. 12 starts on the Stage 3 map.
@@ -167,5 +185,5 @@ Offsets from `0x7E0000`. Found from 28 saves across Stage 1 plus scripted moveme
 ## Still open
 
 - VRAM and speed with vision layers unfrozen. The option exists (`optim.vision_layers`) but has not been run
-- Whether validation on Stage 1 picks better checkpoints than the last one
+- Whether validation loss can pick checkpoints at all: it did not separate steps 2,000 and 4,000, and play did not clearly either
 - Execution offset 2 against 3
