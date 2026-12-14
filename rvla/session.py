@@ -57,6 +57,27 @@ class EpisodeInfo:
     parent_episode: int | None = None
     branch_frame: int | None = None
     reason: str | None = None
+    branch_state: str | None = None  # save state file written for the branch point
+
+
+@dataclass(frozen=True)
+class StartPoint:
+    """A moment to start episodes from."""
+
+    name: str
+    state: bytes
+    frame: np.ndarray
+    ram: dict[str, int]
+
+
+def load_start(env: GameEnv, name: str, values: dict[str, int] | None = None) -> StartPoint:
+    """Load a named save state, optionally overwriting RAM variables such as health."""
+    frame, ram = env.load_state(name)
+    if values:
+        for variable, value in values.items():
+            env.set_ram_var(variable, value)
+        frame, _, _, ram = env.step(np.zeros(len(env.config.buttons), dtype=np.uint8))
+    return StartPoint(name, env.get_state(), frame, ram)
 
 
 @dataclass(frozen=True)
@@ -115,14 +136,27 @@ class Session:
         self.frame_index = 0
         self._next_number = 0
         self._pending = EventType.NONE
+        self._start: StartPoint | None = None
         self.reset()
 
     def reset(self) -> None:
-        """End the current episode and start one from the environment's start state."""
+        """End the current episode and start again from the same start point."""
+        if self._start is not None:
+            self.start_from(self._start)
+            return
         self.end_episode()
         self.frame, self.ram = self._env.reset()
         self.snapshots.clear()
         self._begin(EpisodeInfo(self._next_number, self._env.state_name, self._env.get_state()))
+
+    def start_from(self, point: StartPoint) -> None:
+        """End the current episode and start one from here. ``reset`` comes back here too."""
+        self.end_episode()
+        self._start = point
+        self._env.set_state(point.state)
+        self.frame, self.ram = point.frame, dict(point.ram)
+        self.snapshots.clear()
+        self._begin(EpisodeInfo(self._next_number, point.name, point.state))
 
     def end_episode(self) -> None:
         """Report the current episode as finished. Call once more when the session is over."""
@@ -182,7 +216,9 @@ class Session:
             dict(self.ram),
         )
 
-    def rewind(self, snapshot: Snapshot, reason: str | None = None) -> None:
+    def rewind(
+        self, snapshot: Snapshot, reason: str | None = None, branch_state: str | None = None
+    ) -> None:
         """Jump back to a snapshot, as a new episode branching off the one it came from.
 
         Older snapshots stay available, so it is possible to rewind further back later.
@@ -203,6 +239,7 @@ class Session:
                 parent_episode=snapshot.episode,
                 branch_frame=snapshot.frame_index,
                 reason=reason,
+                branch_state=branch_state,
             )
         )
 

@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+import contextlib
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Literal
 
 import numpy as np
 
 from rvla.actions import make_action
 from rvla.config import PolicyConfig
-from rvla.policy import PolicyBackend, RemoteBackend
+from rvla.policy import InProcessBackend, PolicyBackend, RemoteBackend
+from rvla.serve import running_server
 from rvla.session import Decision, Source
 
 
@@ -160,3 +165,23 @@ class RealtimeController(_PolicyController):
             self._backend.submit(frame, self._noise_seed(frame_index))
             self._in_flight = (self._episode, frame_index, time.perf_counter())
             self._last_observed = frame_index
+
+
+Mode = Literal["step_locked", "realtime"]
+
+
+@contextlib.contextmanager
+def policy_controller(
+    config: PolicyConfig, checkpoint: Path, mode: Mode, seed: int, allow_menu: bool = False
+) -> Iterator[StepLockedController | RealtimeController]:
+    """Load a model, here or in a server process, and give back a controller that plays it."""
+    with contextlib.ExitStack() as cleanup:
+        if mode == "realtime":
+            cleanup.enter_context(running_server(config, checkpoint))
+            remote = RemoteBackend(config)
+            cleanup.callback(remote.close)
+            yield RealtimeController(config, seed, remote, allow_menu)
+        else:
+            local = InProcessBackend(config, checkpoint)
+            cleanup.callback(local.close)
+            yield StepLockedController(config, seed, local, allow_menu)

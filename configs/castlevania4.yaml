@@ -45,6 +45,7 @@ ram_vars: [health, lives, magic, score, boss_health, time, section, x, y, camera
 progress:
   section_var: section    # counts up through the game
   position_var: x         # position within a section
+  continued_sections: [7] # positions carry on from the section before
   # section -> the stage-block shown on screen. Extend as later stages are reached.
   blocks:
     0: "1-1"
@@ -61,7 +62,7 @@ progress:
     11: "2-3"
     12: "3-1"
 
-# Values written into eval states so every run starts on equal terms.
+# Values written into start states so every run starts on equal terms.
 eval_normalize: {health: 16}
 
 # Fixed evaluation set, made from `source` saves by scripts/make_eval_states.py.
@@ -77,3 +78,15 @@ eval_states:
   - {state: eval-1-3-start, label: Stables start, section: 5, source: save-20261212-191221}
   - {state: eval-1-3-bridge, label: Breaking bridge start, section: 6, source: save-20261212-191453}
   - {state: eval-1-3-boss, label: Stage 1 boss, section: 7, source: save-20261212-191556}
+
+# Where coaching sessions (scripts/dagger.py) start. Kept apart from the eval states.
+coach_states:
+  - Start
+  - save-20261212-212149    # 1-1, before the gates
+  - save-20261212-212353    # 1-2, first climb
+  - save-20261212-212426    # 1-2, end of the first room
+  - save-20261212-212500    # 1-2, ledges
+  - save-20261212-212531    # 1-2, last room
+  - save-20261212-212652    # 1-3, stables
+  - save-20261212-212758    # 1-3, bridge
+  - save-20261212-191542    # 1-3, above the boss

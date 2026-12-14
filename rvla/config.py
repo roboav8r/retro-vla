@@ -16,6 +16,7 @@ DEFAULT_PLAY_CONFIG = REPO_ROOT / "configs" / "play.yaml"
 DEFAULT_POLICY_CONFIG = REPO_ROOT / "configs" / "policy.yaml"
 DEFAULT_CURATION_CONFIG = REPO_ROOT / "configs" / "curation.yaml"
 DEFAULT_TRAIN_CONFIG = REPO_ROOT / "configs" / "train.yaml"
+DEFAULT_EVAL_CONFIG = REPO_ROOT / "configs" / "eval.yaml"
 
 FrameFit = Literal["stretch", "pillarbox"]
 
@@ -54,6 +55,7 @@ class EvalState(_Strict):
 class ProgressConfig(_Strict):
     section_var: str
     position_var: str
+    continued_sections: list[int]
     blocks: dict[int, str]
 
 
@@ -68,6 +70,7 @@ class GameConfig(_Strict):
     progress: ProgressConfig
     eval_normalize: dict[str, int]
     eval_states: list[EvalState]
+    coach_states: list[str]
 
     def block_label(self, ram: dict[str, int]) -> str:
         """On-screen stage-block for the current RAM values, or "?" if not mapped yet."""
@@ -232,3 +235,16 @@ def load_train_config(path: str | Path = DEFAULT_TRAIN_CONFIG) -> TrainConfig:
     """Load and validate the fine-tuning settings."""
     with open(path) as f:
         return TrainConfig.model_validate(yaml.safe_load(f))
+
+
+class EvalConfig(_Strict):
+    frames: int = Field(ge=1)
+    episodes: int = Field(ge=1)
+    min_free_disk_gb: float = Field(ge=0)
+    human_radius: int = Field(ge=0)
+
+
+def load_eval_config(path: str | Path = DEFAULT_EVAL_CONFIG) -> EvalConfig:
+    """Load and validate the evaluation settings."""
+    with open(path) as f:
+        return EvalConfig.model_validate(yaml.safe_load(f))

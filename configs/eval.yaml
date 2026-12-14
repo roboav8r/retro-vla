@@ -1,0 +1,5 @@
+# How checkpoints are tested: from every state under `eval_states` in the game config.
+frames: 3600              # frame budget per run (60 s)
+episodes: 3               # runs per state, each with different noise
+min_free_disk_gb: 5
+human_radius: 8           # a person "was at" a state within this many pixels of it

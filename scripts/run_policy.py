@@ -24,13 +24,13 @@ from rvla.config import (
     load_play_config,
     load_policy_config,
 )
-from rvla.controllers import RealtimeController, StepLockedController
+from rvla.controllers import policy_controller
 from rvla.env import GameEnv
 from rvla.gpu import GpuBusyError
 from rvla.metrics import MetricsListener
-from rvla.policy import InProcessBackend, RemoteBackend, resolve_checkpoint
+from rvla.policy import resolve_checkpoint
 from rvla.recorder import EpisodeContext, Recorder
-from rvla.serve import ServerStartError, running_server
+from rvla.serve import ServerStartError
 from rvla.session import Session
 from rvla.ui import Pacer, Window
 
@@ -68,14 +68,9 @@ def main() -> None:
 
     with contextlib.ExitStack() as cleanup:
         print("Loading the model...")
-        if realtime:
-            cleanup.enter_context(running_server(policy, checkpoint))
-            backend = RemoteBackend(policy)
-            controller = RealtimeController(policy, seed, backend, args.allow_menu)
-        else:
-            backend = InProcessBackend(policy, checkpoint)
-            controller = StepLockedController(policy, seed, backend, args.allow_menu)
-        cleanup.callback(backend.close)
+        controller = cleanup.enter_context(
+            policy_controller(policy, checkpoint, args.mode, seed, args.allow_menu)
+        )
 
         env = GameEnv(config, state=args.state)
         cleanup.callback(env.close)
@@ -120,12 +115,6 @@ def main() -> None:
         session.end_episode()
 
         report = {"episodes": metrics.as_dicts(), "timing": controller.stats.summary()}
-        if realtime:
-            report["peak_vram_gb"] = backend.info()["peak_vram_gb"]
-        else:
-            import torch
-
-            report["peak_vram_gb"] = torch.cuda.max_memory_reserved() / 1e9
         if window:
             report["display"] = pacer.summary()
         if audio:

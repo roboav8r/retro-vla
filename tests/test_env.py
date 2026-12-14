@@ -6,7 +6,7 @@ from rvla.actions import ActionMapper, make_action
 from rvla.config import load_config, load_play_config
 from rvla.env import INTEGRATIONS_DIR, GameEnv
 from rvla.events import EventType
-from rvla.session import Decision, Session, Source
+from rvla.session import Decision, Session, Source, load_start
 
 pytestmark = pytest.mark.rom
 
@@ -212,3 +212,14 @@ def test_recording_reloads_and_replays(env, tmp_path):
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert "All 2 episodes replay exactly" in result.stdout
+
+
+def test_sessions_can_start_from_any_point_and_return_to_it(env):
+    point = load_start(env, "Start", {"health": 9})
+    assert point.ram["health"] == 9
+    session = Session(env, ActionMapper(env.config), Scripted(), load_play_config().rewind)
+    session.start_from(point)
+    first = [session.step().frame.copy() for _ in range(60)]
+    session.reset()
+    assert session.episode.start_state == "Start" and session.ram == point.ram
+    np.testing.assert_array_equal(first, [session.step().frame.copy() for _ in range(60)])

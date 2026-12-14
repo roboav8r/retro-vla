@@ -158,6 +158,7 @@ class Recorder:
             "parent_episode": info.parent_episode,
             "branch_frame": info.branch_frame,
             "reason": info.reason,
+            "branch_state": info.branch_state,
             "total_reward": self._total_reward,
             "config_hash": self._config.hash,
             "git_commit": self._git_commit,
