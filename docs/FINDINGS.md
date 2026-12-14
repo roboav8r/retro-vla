@@ -177,6 +177,26 @@ Offsets from `0x7E0000`. Found from 28 saves across Stage 1 plus scripted moveme
 - The sub-weapon is never predicted at the right time (F1 of 0 for R). It is pressed in under 1% of frames.
 - One run beat the boss from the test state, and so did one earlier run of the first fine-tune.
 
+## Evaluation (M8)
+
+- **60 s per run tells a different story from 20 s.** 10 eval states x 3 seeds, step-locked, full budget even after deaths; the change is against the base model, ± one standard error over states:
+
+  | Player | Distance | Sections gained | Damage per 1,000 frames | Deaths |
+  |---|---|---|---|---|
+  | base | 633 | 0.10 | 3.4 | 0.67 |
+  | first fine-tune | 577 (-56 ± 92) | 0.27 (+0.17 ± 0.06) | 5.2 (+1.7 ± 1.4) | 0.87 (+0.20 ± 0.22) |
+  | round 1 | 714 (+81 ± 105) | 0.33 (+0.23 ± 0.07) | 6.1 (+2.6 ± 1.2) | 0.90 (+0.23 ± 0.19) |
+  | human (from own passes) | 1,027 (+394 ± 116) | 0.74 (+0.64 ± 0.11) | 1.6 (-1.9 ± 0.7) | 0.21 (-0.45 ± 0.13) |
+
+- The fine-tuned models reach new sections more often, but do not clearly cover more ground, and round 1 takes more damage. The gains in the 20 s test do not last. That fits errors piling up once the model is somewhere the recordings never were, which is what coaching targets. It is not proof of that cause.
+- One player takes about 10 minutes to test.
+
+## Coaching (M9)
+
+- **Planning during takeovers costs nothing noticeable.** With the real model at half speed: 30.00 fps, no late frames, 0.4% of frames without a plan. Run without a visible window; not yet measured at full speed with one.
+- A flag-rewind-correct-hand back session replays exactly, parent and child, and the saved `fix-*` state equals the state the correction starts from.
+- `point_at` rebuilds any recorded moment by replaying from the start of its episode, so no save near a failure is needed. A new environment must be reset before it can be stepped, even after `set_state`.
+
 ## Stage 2
 
 - `section` 8 is 2-1 and 9 is 2-2. 10 and 11 are 2-3. 12 starts on the Stage 3 map.

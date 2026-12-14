@@ -8,9 +8,10 @@ embedding_every: 30       # frames between images in the embeddings dataset
 
 split:
   sources: [human, correction]
-  exclude_labels: [death, idle]   # segments cut from training
+  exclude_labels: [death, idle, handback, model_bad, human_bad]   # segments cut from training
   exclude_tags: [bad, exclude]    # episodes or segments with these tags are cut too
-  min_frames: 60                  # drop leftovers shorter than this
+  good_tag: good                  # what the model played itself is used too in episodes tagged this
+  min_frames: 30                  # drop leftovers shorter than this
   val_prefix: val-                # recordings named like this are the validation set, if there are any
   val_fraction: 0.15              # otherwise, hold out this much
   seed: 0

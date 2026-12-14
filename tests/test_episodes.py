@@ -55,7 +55,7 @@ def test_segments_cover_death_damage_idle_and_takeover():
         ("damage", (270, 330)),
         ("death", (500 - lead, 650)),
         ("idle", (700, 900)),
-        ("intervention", (950, n)),
+        ("takeover", (950, n)),
     ]
 
 

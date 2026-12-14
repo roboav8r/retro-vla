@@ -48,7 +48,8 @@ def usable_episodes(samples: Any, config: GameConfig, split: SplitConfig) -> lis
             if detection.label in split.exclude_labels or excluded & set(detection.tags)
         ]
         sources = samples.select(sample.id).values("frames.source")[0]
-        cuts += [(i, i + 1) for i, s in enumerate(sources) if s not in split.sources]
+        allowed = {*split.sources, *(["model"] if split.good_tag in sample.tags else [])}
+        cuts += [(i, i + 1) for i, s in enumerate(sources) if s not in allowed]
         ranges = subtract(sample.num_frames, cuts, split.min_frames)
         if ranges:
             root = sample.episode_index

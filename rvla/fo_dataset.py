@@ -26,7 +26,9 @@ from rvla.actions import J_LEFT
 from rvla.config import CurationConfig, GameConfig
 from rvla.episodes import (
     Episode,
+    Range,
     UnfinishedDatasetError,
+    bad_spans,
     find_datasets,
     find_segments,
     load_episodes,
@@ -38,6 +40,7 @@ from rvla.session import Source
 CLIPS_DIR = "fo_clips"
 IMAGES_DIR = "fo_images"
 SEGMENTS = "segments"
+FIX_TAG = "fix"  # put on segments in the App to coach the model there
 _FRAMES_SUFFIX = "-frames"  # the companion image dataset for the Embeddings panel
 _MAP_SIZE = 32  # stored size of the heatmaps; FiftyOne stretches them over the video
 
@@ -60,12 +63,13 @@ def open_dataset(config: GameConfig, rebuild: bool = False) -> fo.Dataset:
         dataset.media_type = "video"
         dataset.add_sample_field("episode_key", fo.StringField)
         dataset.create_index("episode_key", unique=True)
-        # Declared because they can be empty, which leaves nothing to infer a type from.
-        for field in ("checkpoint", "mode", "branch_reason"):
-            dataset.add_sample_field(field, fo.StringField)
-        for field in ("dagger_round", "parent_episode", "branch_frame"):
-            dataset.add_sample_field(field, fo.IntField)
-        dataset.add_frame_field("event", fo.StringField)
+    # Declared because they can be empty, which leaves nothing to infer a type from.
+    texts = ("checkpoint", "mode", "branch_reason", "parent_key", "branch_point")
+    for field in texts:
+        dataset.add_sample_field(field, fo.StringField)  # does nothing if it exists
+    for field in ("dagger_round", "parent_episode", "branch_frame"):
+        dataset.add_sample_field(field, fo.IntField)
+    dataset.add_frame_field("event", fo.StringField)
     dataset.info["sensor_schema"] = sensor_schema(config)
     dataset.save()
     return dataset
@@ -121,11 +125,12 @@ def add_recordings(
         except UnfinishedDatasetError as error:
             print(f"Skipped: {error}")
             continue
+        bad = bad_spans(episodes)
         for episode in episodes:
             if episode.sidecar["game"] != config.game.id or episode.key in known:
                 continue
             print(f"Adding {episode.key} ({len(episode) / episode.fps:.0f} s)")
-            _add_episode(dataset, data_dir, episode, config, curation)
+            _add_episode(dataset, data_dir, episode, config, curation, bad.get(episode.index))
             added.append(episode.key)
     return added
 
@@ -136,6 +141,7 @@ def _add_episode(
     episode: Episode,
     config: GameConfig,
     curation: CurationConfig,
+    bad: Range | None = None,
 ) -> None:
     clip = data_dir / CLIPS_DIR / f"{episode.key}.mp4"
     if not clip.exists():
@@ -145,11 +151,12 @@ def _add_episode(
     checkpoint = sidecar["checkpoint"]
     segments = [
         fo.TemporalDetection(label=label, support=[start + 1, end])
-        for label, (start, end) in find_segments(episode, curation)
+        for label, (start, end) in find_segments(episode, curation, bad)
     ]
+    parent = sidecar["parent_episode"]
     sample = fo.Sample(
         filepath=str(clip),
-        tags=["bad"] if episode.is_marked_bad else [],
+        tags=_tags(episode),
         episode_key=episode.key,
         cap_id=episode.key,  # switches on the gauge panels
         recording=episode.root.name,
@@ -164,7 +171,9 @@ def _add_episode(
         started_from=sidecar["start_state"],
         parent_episode=sidecar["parent_episode"],
         branch_frame=sidecar["branch_frame"],
+        parent_key=None if parent is None else f"{episode.root.name}/{parent:06d}",
         branch_reason=sidecar["reason"],
+        branch_point=sidecar.get("branch_state"),
         total_reward=sidecar["total_reward"],
         score_gain=metrics.score_gain,
         max_block=metrics.block,
@@ -184,6 +193,17 @@ def _add_episode(
     except BaseException:
         dataset.delete_samples([sample.id])  # never leave a half-loaded episode behind
         raise
+
+
+def _tags(episode: Episode) -> list[str]:
+    """Where to look first. ``bad`` also keeps the episode out of training."""
+    events = {e["type"] for e in episode.sidecar["events"]}
+    marks = {
+        "bad": episode.is_marked_bad,
+        "has_bad_flag": "bad_flag" in events,
+        "has_correction": episode.source == "correction",
+    }
+    return [tag for tag, on in marks.items() if on]
 
 
 def _frame_fields(episode: Episode, config: GameConfig) -> dict[str, list[Any]]:
@@ -261,7 +281,9 @@ def save_views(dataset: fo.Dataset) -> list[str]:
         "deaths": ("death", "Each death, from shortly before it"),
         "damage": ("damage", "The half second around each hit"),
         "idle": ("idle", "Stretches with nothing pressed"),
-        "interventions": ("intervention", "Where a person took over from the model"),
+        "takeovers": ("takeover", "Where a person took over from the model live"),
+        "corrections": ("correction", "Moments replayed by a person after a rewind"),
+        "model bad": ("model_bad", "What the model did that was undone by a rewind"),
     }
     present = set(dataset.distinct(f"{SEGMENTS}.detections.label"))
     views: dict[str, tuple[fov.DatasetView, str]] = {}
@@ -270,6 +292,12 @@ def save_views(dataset: fo.Dataset) -> list[str]:
             view = dataset.filter_labels(SEGMENTS, F("label") == label).to_clips(SEGMENTS)
             views[name] = (view, description)
     views["marked bad"] = (dataset.match_tags("bad"), "Episodes marked bad while playing")
+    for reason in dataset.distinct("branch_reason"):
+        if reason is not None:
+            views[f"reason {reason.replace('_', ' ')}"] = (
+                dataset.match(F("branch_reason") == reason),
+                f"Corrections after a rewind for: {reason}",
+            )
     states: dict[str, set[str]] = {}
     for state, source in zip(*dataset.values(["started_from", "source"]), strict=True):
         states.setdefault(state, set()).add(source)
@@ -294,7 +322,7 @@ def arrange_app(dataset: fo.Dataset) -> None:
     """Set colors, show focus maps by default, and fold away the less useful fields."""
     episode = [
         "episode_key", "source", "started_from", "duration_s", "max_block", "deaths", "damage",
-        "score_gain", "checkpoint", "mode",
+        "score_gain", "checkpoint", "mode", "dagger_round", "branch_reason", "parent_key",
     ]  # fmt: skip
     labels = [SEGMENTS]
     frame_labels = [
@@ -325,6 +353,30 @@ def arrange_app(dataset: fo.Dataset) -> None:
         ],
     )
     dataset.save()
+
+
+def failure_points(
+    dataset: fo.Dataset, labels: list[str], recording: str | None = None
+) -> list[dict[str, Any]]:
+    """Moments to coach: segments tagged ``fix``, or if ``labels`` are given, those segments.
+
+    Only looks at what the model played. ``recording`` limits it to names starting like that.
+    """
+    points = []
+    for sample in dataset.match(F("source") != "human").sort_by("episode_key"):
+        if recording and not sample.recording.startswith(recording):
+            continue
+        for segment in sample.segments.detections if sample.segments else []:
+            if segment.label in labels if labels else FIX_TAG in segment.tags:
+                points.append(
+                    {
+                        "recording": sample.recording,
+                        "episode": sample.episode_index,
+                        "frame": segment.support[0] - 1,
+                        "label": segment.label,
+                    }
+                )
+    return points
 
 
 def read_frames(episode: Episode, indices: list[int]) -> dict[int, np.ndarray]:

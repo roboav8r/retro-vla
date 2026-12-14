@@ -22,6 +22,16 @@ record:
 rewind:
   snapshot_every: 15        # frames between snapshots
   buffer_seconds: 30
+  default_seconds: 3        # how far back the rewind menu starts
+  repeat_delay: 0.35        # seconds a direction is held before it repeats
+  repeat_every: 0.08
+  reasons: [hit_by_enemy, fell, stuck, wasted_item, bad_timing, other]
+
+coach:
+  speed: 0.5                # game speed while the model plays, so there is time to react
+  handback_button: RIGHT_TRIGGER   # gives control back to the model at once
+  handback_idle_frames: 45  # or nothing pressed for this many game frames
+  failure_lead_seconds: 3   # start this long before a failure picked in FiftyOne
 
 # Keyboard fallback, as pygame key names -> pad buttons.
 keyboard:
@@ -38,6 +48,7 @@ keyboard:
   return: START
   right shift: BACK
   f1: GUIDE
+  e: RIGHT_TRIGGER
 
 hotkeys:
   quit: escape
@@ -45,3 +56,4 @@ hotkeys:
   save_state: f5
   mark_bad_episode: f8
   reset: f9
+  next_start: f10           # coaching only: move on to the next start point

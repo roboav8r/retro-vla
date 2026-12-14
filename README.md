@@ -10,8 +10,8 @@ Teach [NitroGen](https://github.com/MineDojo/NitroGen) to play retro games: reco
 
 Work in progress.
 
-- **Working:** human play with a gamepad, recording with exact replay, zero-shot NitroGen play, FiftyOne curation with training splits, and fine-tuning.
-- **Not built yet:** the evaluation script, DAgger corrections, and our own FiftyOne plugins.
+- **Working:** human play with a gamepad, recording with exact replay, zero-shot NitroGen play, FiftyOne curation with training splits, fine-tuning, evaluation, and coaching (DAgger) with live takeover and rewind.
+- **Not built yet:** our own FiftyOne plugins.
 
 ## Setup
 

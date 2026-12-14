@@ -142,8 +142,37 @@ def runs(mask: np.ndarray, min_length: int = 1) -> list[Range]:
     return [(a, b) for a, b in pairs if b - a >= min_length]
 
 
-def find_segments(episode: Episode, curation: CurationConfig) -> list[tuple[str, Range]]:
-    """Label the notable stretches: death, damage, idle, intervention."""
+def bad_spans(episodes: list[Episode]) -> dict[int, Range]:
+    """What was undone by rewinding, per episode of one recording.
+
+    That is everything from the moment rewound to up to the flag. If it lies in an earlier
+    episode, the episodes in between were undone completely.
+    """
+    by_index = {e.index: e for e in episodes}
+    spans: dict[int, Range] = {}
+    for episode in episodes:
+        for event in episode.sidecar["events"]:
+            if event["type"] != "rewind":
+                continue
+            current = episode
+            while current.index != event["data"]["to_episode"]:
+                spans[current.index] = (0, len(current))
+                current = by_index[current.sidecar["parent_episode"]]
+            start = min(event["data"]["to_frame"], spans.get(current.index, (len(current), 0))[0])
+            spans[current.index] = (start, len(current))
+    return {index: (a, b) for index, (a, b) in spans.items() if b > a}
+
+
+def find_segments(
+    episode: Episode, curation: CurationConfig, bad: Range | None = None
+) -> list[tuple[str, Range]]:
+    """Label the notable stretches.
+
+    * ``death``, ``damage``, ``idle``
+    * ``takeover``: a person took over live; ``correction``: they replayed a rewound moment
+    * ``handback``: the end of either, with nothing pressed, waiting for the model to resume
+    * ``model_bad`` or ``human_bad``: undone by a rewind (pass ``bad`` from ``bad_spans``)
+    """
     fps, n = episode.fps, len(episode)
     segments: list[tuple[str, Range]] = []
     health = episode.ram.get("health")
@@ -160,7 +189,16 @@ def find_segments(episode: Episode, curation: CurationConfig) -> list[tuple[str,
     idle = episode.stack("action_snes").sum(axis=1) == 0
     segments += [("idle", r) for r in runs(idle, round(curation.idle_seconds * fps))]
     corrected = episode.rows["source"].to_numpy() == Source.CORRECTION
-    segments += [("intervention", r) for r in runs(corrected)]
+    for start, end in runs(corrected):
+        rewound = start == 0 and episode.sidecar.get("parent_episode") is not None
+        segments.append(("correction" if rewound else "takeover", (start, end)))
+        pressed = np.flatnonzero(~idle[start:end])
+        quiet_from = start + int(pressed[-1]) + 1 if len(pressed) else start
+        if quiet_from < end:
+            segments.append(("handback", (quiet_from, end)))
+    if bad is not None:
+        human = (episode.rows["source"].to_numpy()[slice(*bad)] == Source.HUMAN).all()
+        segments.append(("human_bad" if human else "model_bad", bad))
     return sorted(segments, key=lambda item: item[1])
 
 

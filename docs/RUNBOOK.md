@@ -31,7 +31,7 @@ python scripts/play_human.py
 python scripts/play_human.py --state <name>   # start from a saved state
 ```
 
-Hotkeys: Esc quit, P pause, F5 save state, F8 mark episode bad, F9 reset. Keyboard fallback: arrows, Z/X/A/S (bottom/right/left/top face buttons), Q/W shoulders, Enter start. All of these are set in `configs/play.yaml`.
+Hotkeys: Esc quit, P pause, F5 save state, F8 mark episode bad, F9 reset. HOME on the pad (or SELECT+START, or F1) is "that was bad": it opens the rewind menu described under Coach the model, and what you undo is left out of training. Keyboard fallback: arrows, Z/X/A/S (bottom/right/left/top face buttons), Q/W shoulders, Enter start. All of these are set in `configs/play.yaml`.
 
 Sound plays on the default output device. Use `--mute` to turn it off. If it crackles, raise `audio.latency_ms` in `configs/play.yaml`.
 
@@ -127,5 +127,59 @@ Each run writes `runs/<name>-<time>/` with `best.pt` (lowest validation loss), `
 ```bash
 python scripts/run_policy.py --ckpt runs/<run>/best.pt --state eval-1-1-start
 ```
+
+## Evaluate
+
+```bash
+python scripts/eval.py base runs/<run>/last.pt          # any number of players
+python scripts/eval.py <label> runs/<new>/last.pt       # reuse an earlier report by its label
+python scripts/eval.py runs/<run>/last.pt --mode realtime
+```
+
+Every player starts from the same 10 eval states, 3 times each, for 60 s of game time (`configs/eval.yaml`), about 10 minutes per player. Reports go to `runs/evals/<size>/` as JSON and CSV, and `comparison.md` holds the table. The first player named is the one the others are compared with. A finished report is reused; `--redo` tests again.
+
+The `human` row scores your own recordings from the moments you passed the same spots. It is a yardstick, not an equal test: you arrived with whatever health you had.
+
+Judge a change by its ± column. Less than about twice the ± is noise.
+
+## Coach the model (DAgger)
+
+```bash
+python scripts/round.py review --ckpt runs/<run>/last.pt --round 2    # test it, load the runs
+python scripts/dagger.py --ckpt runs/<run>/last.pt --round 2          # you coach it
+python scripts/round.py train --ckpt runs/<run>/last.pt --round 2     # train and compare
+```
+
+While coaching, the game runs at half speed and the bottom line says who is playing.
+
+| To | Do |
+|---|---|
+| Take over | Press anything. It works on the next frame |
+| Hand back | Press ZR (E on the keyboard), or let go for 45 frames (1.5 s at half speed) |
+| "That was bad" | HOME, or SELECT+START, or F1. Then left/right picks the moment, B goes there, up/down and B picks a reason, A skips it |
+| Next start point | F10 |
+| Same start point again | F9 |
+| Throw this episode away | F8 |
+
+(B and A as printed on a Switch Pro Controller: the bottom and right buttons.)
+
+After a rewind the game waits. Play the moment right, then hand back.
+
+- **Take over before it goes wrong, and play until it is safe.** Short taps teach little: a stretch under half a second is dropped.
+- **Use ZR to hand back when you can.** Frames at the end with nothing pressed are cut.
+- Only your part is trained on, 3 times as often as normal play (`correction_weight`). What you undid is kept but left out.
+- To also train on an episode the model played well, tag it `good` in FiftyOne.
+
+To coach exact failures, tag segments `fix` in FiftyOne, or take every death, and start just before them:
+
+```bash
+python scripts/export_failures.py                                      # segments tagged "fix"
+python scripts/export_failures.py --label death --recording eval-      # or all deaths in tests
+python scripts/dagger.py --ckpt runs/<run>/last.pt --round 2 --failures data/failures/latest.json
+```
+
+Coaching near failures from the eval states makes later test scores a little generous for those spots.
+
+Rewinding saves the moment as `integrations/<game>/fix-<time>.state`, which works with `--state` everywhere.
 
 Steps for later milestones are added as they are built.

@@ -69,8 +69,39 @@ def test_refreshing_and_deleting_views_keeps_the_dataset(dataset):
 def test_split_uses_people_and_cuts_deaths(dataset):
     config, split = load_config(), load_curation_config().split
     (episode,) = usable_episodes(dataset, config, split)
-    assert (episode.episode, episode.ranges) == (0, [(0, 80)])
+    assert (episode.episode, episode.ranges) == (0, [(0, 80), (250, N)])
     sample = dataset.first()
     sample.tags.append("bad")
     sample.save()
     assert usable_episodes(dataset, config, split) == []
+
+
+def test_coached_episodes_show_their_branches_and_only_corrections_are_trained_on(
+    dataset, tmp_path
+):
+    config, curation = load_config(), load_curation_config()
+    parent, child = (make_episode(tmp_path, i, 1, "Start") for i in (10, 11))
+    for episode in (parent, child):
+        episode.rows["ram.health"] = 16
+    parent.sidecar["events"] = [{"type": "bad_flag", "frame": N, "data": {}}]
+    child.rows.loc[:99, "source"] = 2
+    child.sidecar.update(parent_episode=10, branch_frame=120, reason="fell", branch_state="fix-1")
+    fo_dataset._add_episode(dataset, tmp_path, parent, config, curation, (120, N))
+    fo_dataset._add_episode(dataset, tmp_path, child, config, curation)
+
+    views = fo_dataset.save_views(dataset)
+    assert {"corrections", "model bad", "reason fell"} <= set(views)
+    assert fo_dataset.save_views(dataset) == views and dataset.persistent
+    first = dataset.one(fo.ViewField("episode_index") == 10)
+    second = dataset.one(fo.ViewField("episode_index") == 11)
+    assert "has_bad_flag" in first.tags and "has_correction" in second.tags
+    assert second.parent_key == first.episode_key
+    assert [(d.label, d.support) for d in first.segments.detections] == [("model_bad", [121, N])]
+    assert fo_dataset.failure_points(dataset, ["model_bad"])[0]["frame"] == 120
+
+    chosen = {e.episode: e.ranges for e in usable_episodes(dataset, config, curation.split)}
+    assert chosen[11] == [(0, 100)] and 10 not in chosen
+    first.tags.append(curation.split.good_tag)
+    first.save()
+    chosen = {e.episode: e.ranges for e in usable_episodes(dataset, config, curation.split)}
+    assert chosen[10] == [(0, 120)], "good model play is used, but not what was undone"

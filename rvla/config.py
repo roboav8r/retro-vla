@@ -121,6 +121,17 @@ class RecordConfig(_Strict):
 class RewindConfig(_Strict):
     snapshot_every: int = Field(ge=1)
     buffer_seconds: float = Field(gt=0)
+    default_seconds: float = Field(ge=0)
+    repeat_delay: float = Field(gt=0)
+    repeat_every: float = Field(gt=0)
+    reasons: list[str]
+
+
+class CoachConfig(_Strict):
+    speed: float = Field(gt=0, le=1)
+    handback_button: str
+    handback_idle_frames: int = Field(ge=1)
+    failure_lead_seconds: float = Field(ge=0)
 
 
 class HotkeyConfig(_Strict):
@@ -129,6 +140,7 @@ class HotkeyConfig(_Strict):
     save_state: str
     mark_bad_episode: str
     reset: str
+    next_start: str
 
 
 class PlayConfig(_Strict):
@@ -137,6 +149,7 @@ class PlayConfig(_Strict):
     audio: AudioConfig
     record: RecordConfig
     rewind: RewindConfig
+    coach: CoachConfig
     keyboard: dict[str, str]
     hotkeys: HotkeyConfig
 
@@ -174,6 +187,7 @@ class SplitConfig(_Strict):
     sources: list[str]
     exclude_labels: list[str]
     exclude_tags: list[str]
+    good_tag: str
     min_frames: int = Field(ge=1)
     val_prefix: str = Field(min_length=1)
     val_fraction: float = Field(ge=0, lt=1)

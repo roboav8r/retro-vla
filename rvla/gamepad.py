@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 # SDL maps Nintendo-style pads by LABEL by default, which swaps A/B and X/Y relative to the
@@ -91,11 +91,15 @@ def is_flag_pressed(action: np.ndarray, config: PadConfig) -> bool:
     return held(config.flag_button) or (bool(chord) and all(held(name) for name in chord))
 
 
-def is_human_active(action: np.ndarray, config: PadConfig) -> bool:
-    """Whether input is strong enough to count as a takeover. The flag button does not count."""
+def is_human_active(action: np.ndarray, config: PadConfig, ignore: Iterable[str] = ()) -> bool:
+    """Whether input is strong enough to count as a takeover.
+
+    The flag button does not count, nor do the buttons in ``ignore``.
+    """
     buttons, j_left, j_right = split_action(action)
     pressed = buttons > BUTTON_PRESS_THRESHOLD
-    pressed[BUTTON_INDEX[config.flag_button]] = False
+    for name in (config.flag_button, *ignore):
+        pressed[BUTTON_INDEX[name]] = False
     sticks = max(np.hypot(*j_left), np.hypot(*j_right))
     return bool(pressed.any() or sticks > config.takeover_deadzone)
 
