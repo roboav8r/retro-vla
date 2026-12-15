@@ -26,3 +26,4 @@ make env && make check && make test
 
 - [docs/RUNBOOK.md](docs/RUNBOOK.md): commands for each step
 - [docs/FINDINGS.md](docs/FINDINGS.md): what we verified about the tools, and why versions are pinned
+- [docs/STORY.md](docs/STORY.md): what we did and learned so far, as notes for a write-up
