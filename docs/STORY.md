@@ -72,13 +72,13 @@ Actually playing, 60 seconds from each of 10 spots in Stage 1, 3 tries each:
 1. **A little data changes behavior fast.** Sixteen minutes of play and sixteen minutes of training moved exact button matches from 31% to 49%.
 2. **More of the same data paid off less.** Three times the Stage 1 play added 4 more points of matching and no measurable gain in play. Round 1 also trained for longer, so this compares two recipes, not data alone.
 3. **The kind of data probably matters more than the amount.** Our recordings show good play from good positions. The model drifts into places the person never was, with nothing to copy there. This is the classic weakness of learning by imitation, and it fits what we see, but we have not proved it is the cause.
-4. **Minutes overstate how much there is to learn from.** 123,356 examples sounds like a lot, but neighboring frames are nearly identical. For any one room it is about five tries.
+4. **Minutes overstate how much there is to learn from.** 123,356 examples sounds like a lot, but neighboring frames are nearly identical. For most rooms it is about four tries.
 5. **What is rare is not learned.** The sub-weapon is pressed in under 1% of frames, and the model never uses it at the right moment.
 6. **Curation is part of the data.** Deaths, idle stretches and bad attempts are cut before training, and every recording can be replayed frame for frame, so we know that the buttons and pictures line up.
 
 ### About the model
 
-1. **What it already knew got it only so far.** With no training on this game it walks, whips and jumps, and gets past some obstacles. It was no better at covering ground than holding right, though it took less than half the damage.
+1. **What it already knew got it only so far.** With no training on this game it walks, whips and jumps, and gets past some obstacles. It was no better at covering ground than holding right, though it took less damage (less than half in our first test, about two thirds in a later one).
 2. **It can learn this game.** Trained on one 13-second clip, it reproduced 94% of frames exactly. So the problem is not that it cannot represent good play.
 3. **It has no memory.** It sees one frame at a time. It cannot tell whether a platform is rising or falling, or how long it has been stuck. That may become the next ceiling; we have not tested it.
 4. **It came with habits.** It steers with the analog stick, while the person uses the D-pad. We translate D-pad presses into stick movements for training. That did slightly better, within noise.
@@ -95,7 +95,7 @@ This may be the most useful part for other people.
 
 ## Good moments to tell
 
-- The model beat the Stage 1 boss on its own, after training on a single pass through the stage.
+- The model beat the Stage 1 boss on its own, after training on a single pass through the stage. It was started at the boss, and this is rare: in the 20-second test, the two fine-tuned models won one of twelve tries between them.
 - The attention heatmap everyone expects to see turned out to be misleading: it stares at blank background. Covering parts of the screen and watching the plan change worked instead, and that usually lights up the player.
 - FiftyOne deleted our whole dataset index because a field name contained `_state`. The recordings were safe and the index was rebuilt. The fix was renaming the field.
 - The hero number shrank twice, because we kept making the test fairer.
